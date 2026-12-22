@@ -287,7 +287,8 @@ class PlaybackService : MediaSessionService() {
             val id = player.getMediaItemAt(index).mediaId.toLongOrNull() ?: continue
             if (id !in ids) continue
             val track = fresh[id] ?: continue
-            val item = track.toMediaItem().buildUpon().setCustomCacheKey("$id@$stamp").build()
+            val mark = player.getMediaItemAt(index).queueMark()
+            val item = track.toMediaItem().withQueueMark(mark).buildUpon().setCustomCacheKey("$id@$stamp").build()
             player.replaceMediaItem(index, item)
             if (index == currentIndex) currentReplaced = true
         }
@@ -315,6 +316,58 @@ class PlaybackService : MediaSessionService() {
         player.addMediaItems(0, plan.before.map { tracks.getValue(it).toMediaItem() })
         player.addMediaItems(plan.after.map { tracks.getValue(it).toMediaItem() })
         plan.shuffleOrder?.let { applyShuffleSequence(it) }
+        scheduleSave()
+        updateWidget()
+    }
+
+    // --- Közös sor (betett számok, parti mód) ---
+
+    /**
+     * Számok betevése a Spotify-szerű közös sorba: a most szóló után sorban következő betett számok mögé
+     * (igazságos módban körforgás szerint), vagy [playNext]-nél közvetlenül a mostani után, a megadott
+     * sorrendben. Keverésnél az alaplista végére kerülnek, a kevert sorrendben pedig a kiszámolt helyre.
+     * Közvetlenül az ExoPlayert módosítja, így a beszúrás-figyelő ([onItemsInserted]) nem fut.
+     */
+    private suspend fun queueTracks(ids: List<Long>, addedBy: String?, playNext: Boolean, fair: Boolean, start: Boolean) {
+        if (ids.isEmpty()) return
+        val known = container.library.tracksByIds(ids.distinct())
+        val tracks = ids.mapNotNull { known[it] }
+        if (tracks.isEmpty()) return
+        val mark = QueueMark(addedBy?.trim()?.takeIf { it.isNotEmpty() })
+        if (player.mediaItemCount == 0) {
+            player.setMediaItems(tracks.map { it.toMediaItem().withQueueMark(mark) })
+            player.prepare()
+            if (start) player.play()
+        } else {
+            val endedBefore = player.playbackState == Player.STATE_ENDED
+            var firstInserted = -1
+            tracks.forEachIndexed { k, track ->
+                val count = player.mediaItemCount
+                val shuffle = player.shuffleModeEnabled
+                val order = if (shuffle) currentShuffleSequence() else (0 until count).toList()
+                val current = player.currentMediaItemIndex
+                val position = if (playNext) {
+                    QueueLogic.afterCurrent(order, current) + k
+                } else {
+                    val marks = (0 until count).map { player.getMediaItemAt(it).queueMark() }
+                    QueueLogic.userQueuePosition(order, current, marks, mark.addedBy, fair)
+                }.coerceIn(0, order.size)
+                val item = track.toMediaItem().withQueueMark(mark)
+                if (shuffle) {
+                    player.addMediaItem(count, item)
+                    applyShuffleSequence(order.toMutableList().apply { add(position, count) })
+                    if (k == 0) firstInserted = count
+                } else {
+                    player.addMediaItem(position, item)
+                    if (k == 0) firstInserted = position
+                }
+            }
+            // A lista már véget ért: az első betett szám induljon el.
+            if (start && endedBefore && firstInserted >= 0) {
+                player.seekTo(firstInserted, 0L)
+                player.play()
+            }
+        }
         scheduleSave()
         updateWidget()
     }
@@ -380,14 +433,24 @@ class PlaybackService : MediaSessionService() {
 
     // --- Mentés és visszaállítás ---
 
-    private fun snapshot(): SavedQueue = SavedQueue(
-        trackIds = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).mediaId.toLongOrNull() },
-        currentIndex = player.currentMediaItemIndex,
-        positionMs = player.currentPosition,
-        repeatMode = player.repeatMode,
-        shuffleEnabled = player.shuffleModeEnabled,
-        shuffleOrder = currentShuffleSequence(),
-    )
+    private fun snapshot(): SavedQueue {
+        val ids = ArrayList<Long>(player.mediaItemCount)
+        val marks = ArrayList<QueueMark?>(player.mediaItemCount)
+        for (index in 0 until player.mediaItemCount) {
+            val item = player.getMediaItemAt(index)
+            ids += item.mediaId.toLongOrNull() ?: continue
+            marks += item.queueMark()
+        }
+        return SavedQueue(
+            trackIds = ids,
+            currentIndex = player.currentMediaItemIndex,
+            positionMs = player.currentPosition,
+            repeatMode = player.repeatMode,
+            shuffleEnabled = player.shuffleModeEnabled,
+            shuffleOrder = currentShuffleSequence(),
+            marks = marks,
+        )
+    }
 
     private fun scheduleSave() {
         if (!restoreDone) return
@@ -421,7 +484,8 @@ class PlaybackService : MediaSessionService() {
             val (restored, saved) = loadRestorable() ?: return
             // Ha közben a felhasználó már elindított valamit, az élvez elsőbbséget.
             if (player.mediaItemCount > 0) return
-            player.setMediaItems(restored.items.map { it.toMediaItem() }, restored.startIndex, restored.startPositionMs)
+            val items = restored.items.mapIndexed { index, track -> track.toMediaItem().withQueueMark(restored.marks.getOrNull(index)) }
+            player.setMediaItems(items, restored.startIndex, restored.startPositionMs)
             restored.shuffleOrder?.let { applyShuffleSequence(it) }
             player.repeatMode = saved.repeatMode
             player.shuffleModeEnabled = saved.shuffleEnabled
@@ -660,6 +724,7 @@ class PlaybackService : MediaSessionService() {
                         add(PlaybackCommands.sleepTimerCancel)
                         add(PlaybackCommands.reloadTracks)
                         add(PlaybackCommands.playKeepCurrent)
+                        add(PlaybackCommands.queueAdd)
                     }
                     // Ébresztés a Zengőben: csak az ALARM_PLAYLISTS engedéllyel rendelkező appnak.
                     if (AlarmPlayback.isAllowed(this@PlaybackService, controller.packageName)) {
@@ -700,6 +765,14 @@ class PlaybackService : MediaSessionService() {
                     val ids = args.getLongArray(PlaybackCommands.EXTRA_TRACK_IDS)?.toList().orEmpty()
                     val shuffle = args.getBoolean(PlaybackCommands.EXTRA_SHUFFLE, false)
                     scope.launch { playKeepingCurrent(ids, shuffle) }
+                }
+                PlaybackCommands.ACTION_QUEUE_ADD -> {
+                    val ids = args.getLongArray(PlaybackCommands.EXTRA_TRACK_IDS)?.toList().orEmpty()
+                    val addedBy = args.getString(PlaybackCommands.EXTRA_ADDED_BY)
+                    val playNext = args.getBoolean(PlaybackCommands.EXTRA_PLAY_NEXT, false)
+                    val fair = args.getBoolean(PlaybackCommands.EXTRA_FAIR, false)
+                    val start = args.getBoolean(PlaybackCommands.EXTRA_START, false)
+                    scope.launch { queueTracks(ids, addedBy, playNext, fair, start) }
                 }
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
@@ -767,7 +840,7 @@ class PlaybackService : MediaSessionService() {
                 } else {
                     future.set(
                         MediaSession.MediaItemsWithStartPosition(
-                            restored.items.map { it.toMediaItem() },
+                            restored.items.mapIndexed { index, track -> track.toMediaItem().withQueueMark(restored.marks.getOrNull(index)) },
                             restored.startIndex,
                             restored.startPositionMs,
                         ),

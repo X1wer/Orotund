@@ -69,6 +69,9 @@ data class QueueEntry(
     val title: String,
     val artist: String?,
     val isCurrent: Boolean,
+    /** Betett szám (közös sor); [addedBy] a betevő neve, ha megadta. */
+    val queued: Boolean = false,
+    val addedBy: String? = null,
 )
 
 sealed interface PlaybackEvent {
@@ -260,37 +263,36 @@ class PlayerConnection(
         }
     }
 
-    /** Számok beszúrása közvetlenül az aktuális szám után (keverés közben is ezek jönnek). */
-    fun playNext(tracks: List<Track>) {
-        if (tracks.isEmpty()) return
-        val items = tracks.map { it.toMediaItem() }
-        withController { c ->
-            if (c.mediaItemCount == 0) {
-                c.setMediaItems(items)
-                c.prepare()
-            } else {
-                c.addMediaItems(c.currentMediaItemIndex + 1, items)
-            }
-        }
-    }
+    /**
+     * Számok beszúrása közvetlenül az aktuális szám után, a megadott sorrendben (keverés közben is ezek
+     * jönnek). Betett számként jelölve, így a később betett számok mögéjük kerülnek.
+     */
+    fun playNext(tracks: List<Track>, addedBy: String? = null) =
+        sendQueueAdd(tracks, addedBy, playNext = true, fair = false, start = false)
 
-    /** Számok hozzáfűzése a várólista végéhez. */
-    fun addToQueue(tracks: List<Track>) {
-        if (tracks.isEmpty()) return
-        val items = tracks.map { it.toMediaItem() }
-        withController { c ->
-            if (c.mediaItemCount == 0) {
-                c.setMediaItems(items)
-                c.prepare()
-            } else {
-                c.addMediaItems(items)
-            }
-        }
-    }
+    /**
+     * Számok betevése a közös sorba (Spotify-szerű várólista): a most szóló után már betett számok mögé, a
+     * hozzáadás sorrendjében, a lista többi része elé. [fair]: igazságos körforgás a betevők között;
+     * [start]: ha nem szól semmi (üres vagy véget ért a lista), induljon is el.
+     */
+    fun addToQueue(tracks: List<Track>, addedBy: String? = null, fair: Boolean = false, start: Boolean = false) =
+        sendQueueAdd(tracks, addedBy, playNext = false, fair = fair, start = start)
 
     fun playNext(track: Track) = playNext(listOf(track))
 
     fun addToQueue(track: Track) = addToQueue(listOf(track))
+
+    private fun sendQueueAdd(tracks: List<Track>, addedBy: String?, playNext: Boolean, fair: Boolean, start: Boolean) {
+        if (tracks.isEmpty()) return
+        val args = Bundle().apply {
+            putLongArray(PlaybackCommands.EXTRA_TRACK_IDS, tracks.map { it.id }.toLongArray())
+            addedBy?.let { putString(PlaybackCommands.EXTRA_ADDED_BY, it) }
+            putBoolean(PlaybackCommands.EXTRA_PLAY_NEXT, playNext)
+            putBoolean(PlaybackCommands.EXTRA_FAIR, fair)
+            putBoolean(PlaybackCommands.EXTRA_START, start)
+        }
+        withController { c -> c.sendCustomCommand(PlaybackCommands.queueAdd, args) }
+    }
 
     /** A várólista egy elemének lejátszása (alaplista-index). */
     fun playQueueItem(index: Int) = withController { c ->
@@ -403,12 +405,15 @@ class PlayerConnection(
         var index = timeline.getFirstWindowIndex(shuffle)
         while (index != C.INDEX_UNSET && result.size < timeline.windowCount) {
             val item = timeline.getWindow(index, window).mediaItem
+            val mark = item.queueMark()
             result += QueueEntry(
                 index = index,
                 mediaId = item.mediaId,
                 title = item.mediaMetadata.title?.toString().orEmpty(),
                 artist = item.mediaMetadata.artist?.toString(),
                 isCurrent = index == current,
+                queued = mark != null,
+                addedBy = mark?.addedBy,
             )
             index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffle)
         }

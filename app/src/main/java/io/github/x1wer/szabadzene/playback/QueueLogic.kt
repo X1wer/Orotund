@@ -5,7 +5,16 @@ package io.github.x1wer.szabadzene.playback
  * Nincs Android-függősége, ezért JVM-en tesztelhető.
  */
 
-/** A mentett várólista. A [shuffleOrder] az alaplista indexeit tartalmazza lejátszási sorrendben. */
+/**
+ * Egy „betett” szám jelölése (Hozzáadás a várólistához / Lejátszás következőként, parti mód):
+ * ki tette be ([addedBy], null = név nélkül). A jelöletlen elemek a lejátszott lista részei.
+ */
+data class QueueMark(val addedBy: String?)
+
+/**
+ * A mentett várólista. A [shuffleOrder] az alaplista indexeit tartalmazza lejátszási sorrendben, a [marks]
+ * az alaplista elemeinek jelölését (üres = egyik sincs jelölve; régi mentésnél ez a helyzet).
+ */
 data class SavedQueue(
     val trackIds: List<Long>,
     val currentIndex: Int,
@@ -13,6 +22,7 @@ data class SavedQueue(
     val repeatMode: Int,
     val shuffleEnabled: Boolean,
     val shuffleOrder: List<Int>,
+    val marks: List<QueueMark?> = emptyList(),
 )
 
 /**
@@ -36,6 +46,8 @@ data class RestoredQueue<T>(
     val startPositionMs: Long,
     /** Kevert sorrend az új (szűrt) indexekkel, vagy null, ha nem volt érvényes. */
     val shuffleOrder: List<Int>?,
+    /** Az [items] jelölései (azonos hosszú lista). */
+    val marks: List<QueueMark?> = List(items.size) { null },
 )
 
 object QueueLogic {
@@ -78,7 +90,59 @@ object QueueLogic {
                 newIndexOfOld.getValue(next ?: first) to 0L
             }
         }
-        return RestoredQueue(items, startIndex, position, newOrder)
+        val marks = keptOld.map { saved.marks.getOrNull(it) }
+        return RestoredQueue(items, startIndex, position, newOrder, marks)
+    }
+
+    /** Az első pozíció a lejátszási sorrendben ([order]) a most szóló elem után. */
+    fun afterCurrent(order: List<Int>, currentIndex: Int): Int {
+        val at = order.indexOf(currentIndex)
+        return if (at >= 0) at + 1 else 0
+    }
+
+    /**
+     * Hova kerüljön a lejátszási sorrendben ([order], alaplista-indexek) egy újonnan betett szám, a Spotify
+     * várólistájához hasonlóan: a most szóló szám után sorban következő betett számok ([marks] szerint
+     * jelöltek) mögé, a hozzáadás sorrendjében, a lista többi része elé.
+     *
+     * Igazságos sorrendnél ([fair]) körforgás szerint: mindenki „k-adik” száma a többiek k-adik száma után,
+     * de a (k+1)-edikek elé kerül (a most szóló betett szám is beszámít a betevőjénél). Így ha valaki tíz
+     * számot tesz be egyszerre, a később érkezők számai is hamar sorra kerülnek. A neveket kis- és
+     * nagybetűtől függetlenül hasonlítja; a név nélküli betevések egy „személynek” számítanak.
+     */
+    fun userQueuePosition(
+        order: List<Int>,
+        currentIndex: Int,
+        marks: List<QueueMark?>,
+        addedBy: String?,
+        fair: Boolean,
+    ): Int {
+        val start = afterCurrent(order, currentIndex)
+        var end = start
+        while (end < order.size && marks.getOrNull(order[end]) != null) end++
+        if (!fair) return end
+
+        val counts = HashMap<String?, Int>()
+        fun key(name: String?) = name?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        marks.getOrNull(currentIndex)?.let { counts[key(it.addedBy)] = 1 }
+        val rounds = IntArray(end - start)
+        for (i in start until end) {
+            val who = key(marks[order[i]]?.addedBy)
+            val round = counts[who] ?: 0
+            rounds[i - start] = round
+            counts[who] = round + 1
+        }
+        val myRound = counts[key(addedBy)] ?: 0
+        val firstLater = rounds.indexOfFirst { it > myRound }
+        return if (firstLater >= 0) start + firstLater else end
+    }
+
+    /** A betett számok (a most szóló után, sorban következő jelölt elemek) száma a lejátszási sorrendben. */
+    fun upcomingQueuedCount(order: List<Int>, currentIndex: Int, marks: List<QueueMark?>): Int {
+        val start = afterCurrent(order, currentIndex)
+        var end = start
+        while (end < order.size && marks.getOrNull(order[end]) != null) end++
+        return end - start
     }
 
     /**

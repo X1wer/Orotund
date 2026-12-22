@@ -7,6 +7,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.x1wer.szabadzene.data.db.AppDatabase
 import io.github.x1wer.szabadzene.data.db.FavoriteEntity
 import io.github.x1wer.szabadzene.data.db.PlayStatsEntity
+import io.github.x1wer.szabadzene.playback.QueueMark
 import io.github.x1wer.szabadzene.playback.QueueStore
 import io.github.x1wer.szabadzene.playback.SavedQueue
 import kotlinx.coroutines.flow.first
@@ -107,12 +108,14 @@ class DatabaseTest {
             repeatMode = 1,
             shuffleEnabled = true,
             shuffleOrder = listOf(3, 1, 2, 0),
+            // A betett számok jelölése (ki tette be) is megmarad.
+            marks = listOf(null, QueueMark("Kati"), null, QueueMark(null)),
         )
         store.save(queue)
         assertEquals(queue, store.load())
 
         // Rövidebb lista mentése nem hagy maga után régi elemeket.
-        val shorter = queue.copy(trackIds = listOf(1), currentIndex = 0, shuffleOrder = listOf(0))
+        val shorter = queue.copy(trackIds = listOf(1), currentIndex = 0, shuffleOrder = listOf(0), marks = listOf(null))
         store.save(shorter)
         assertEquals(shorter, store.load())
     }
@@ -197,6 +200,25 @@ class MigrationTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals(3, cursor.getInt(0))
             }
+        }
+    }
+
+    /** 3 → 4: a mentett várólista megmarad, az elemek jelöletlenek (nem „betett” számok). */
+    @Test
+    fun migrate3To4KeepsQueueAndAddsMarks() {
+        helper.createDatabase(TEST_DB, 3).use { db ->
+            db.execSQL("INSERT INTO queue_items (position, track_id) VALUES (0, 11), (1, 12)")
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 4, true).use { db ->
+            db.query("SELECT track_id, queued, added_by FROM queue_items ORDER BY position").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(11L, cursor.getLong(0))
+                assertEquals(0, cursor.getInt(1))
+                assertTrue(cursor.isNull(2))
+                assertTrue(cursor.moveToNext())
+                assertEquals(12L, cursor.getLong(0))
+            }
+            db.execSQL("INSERT INTO queue_items (position, track_id, queued, added_by) VALUES (2, 13, 1, 'Kati')")
         }
     }
 

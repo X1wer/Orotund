@@ -24,6 +24,14 @@ object PlaybackCommands {
      */
     const val ACTION_PLAY_KEEP_CURRENT = "io.github.x1wer.szabadzene.PLAY_KEEP_CURRENT"
 
+    /**
+     * Számok betevése a közös sorba (Spotify-szerű várólista): a most szóló szám után sorban következő
+     * betett számok mögé, a hozzáadás sorrendjében ([EXTRA_TRACK_IDS]; opcionális [EXTRA_ADDED_BY],
+     * [EXTRA_PLAY_NEXT] = közvetlenül a mostani után, [EXTRA_FAIR] = igazságos körforgás,
+     * [EXTRA_START] = ha nem szól semmi, induljon is el).
+     */
+    const val ACTION_QUEUE_ADD = "io.github.x1wer.szabadzene.QUEUE_ADD"
+
     /** A szolgáltatás küldi, ha egy szám nem játszható le. */
     const val EVENT_PLAYBACK_ERROR = "io.github.x1wer.szabadzene.EVENT_PLAYBACK_ERROR"
 
@@ -39,6 +47,14 @@ object PlaybackCommands {
     const val EXTRA_END_OF_TRACK = "end_of_track"
     const val EXTRA_TRACK_IDS = "track_ids"
     const val EXTRA_SHUFFLE = "shuffle"
+    const val EXTRA_ADDED_BY = "added_by"
+    const val EXTRA_PLAY_NEXT = "play_next"
+    const val EXTRA_FAIR = "fair"
+    const val EXTRA_START = "start"
+
+    /** A betett elem jelölése a MediaMetadata extráiban (így a vezérlő, azaz a felület is látja). */
+    const val META_QUEUED = "zengo_queued"
+    const val META_ADDED_BY = "zengo_added_by"
 
     /** A munkamenet-extrák kulcsai: az időzítő állapota (a felület ebből számolja a hátralévő időt). */
     const val SESSION_SLEEP_MODE = "sleep_mode"
@@ -53,6 +69,7 @@ object PlaybackCommands {
     val sleepTimerCancel = SessionCommand(ACTION_SLEEP_TIMER_CANCEL, Bundle.EMPTY)
     val reloadTracks = SessionCommand(ACTION_RELOAD_TRACKS, Bundle.EMPTY)
     val playKeepCurrent = SessionCommand(ACTION_PLAY_KEEP_CURRENT, Bundle.EMPTY)
+    val queueAdd = SessionCommand(ACTION_QUEUE_ADD, Bundle.EMPTY)
     val skipForward = SessionCommand(ACTION_SKIP_FORWARD, Bundle.EMPTY)
     val playbackError = SessionCommand(EVENT_PLAYBACK_ERROR, Bundle.EMPTY)
 
@@ -82,6 +99,30 @@ fun Track.toMediaItem(): MediaItem {
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                 .build(),
         )
+        .build()
+}
+
+/** A betett elem jelölése, vagy null, ha az elem a lejátszott lista része. */
+fun MediaMetadata.queueMark(): QueueMark? {
+    val extras = extras ?: return null
+    if (!extras.getBoolean(PlaybackCommands.META_QUEUED, false)) return null
+    return QueueMark(extras.getString(PlaybackCommands.META_ADDED_BY))
+}
+
+fun MediaItem.queueMark(): QueueMark? = mediaMetadata.queueMark()
+
+/** Az elem a megadott jelöléssel (null = jelölés nélkül). */
+fun MediaItem.withQueueMark(mark: QueueMark?): MediaItem {
+    val extras = Bundle(mediaMetadata.extras ?: Bundle.EMPTY).apply {
+        remove(PlaybackCommands.META_QUEUED)
+        remove(PlaybackCommands.META_ADDED_BY)
+        if (mark != null) {
+            putBoolean(PlaybackCommands.META_QUEUED, true)
+            mark.addedBy?.let { putString(PlaybackCommands.META_ADDED_BY, it) }
+        }
+    }
+    return buildUpon()
+        .setMediaMetadata(mediaMetadata.buildUpon().setExtras(extras.takeUnless { it.isEmpty }).build())
         .build()
 }
 

@@ -171,6 +171,40 @@ data class HeadsetSettings(
     val resumeOnReconnect: Boolean = false,
 )
 
+/**
+ * Parti mód (közös sor egy telefonon): bekapcsolva a számra koppintás a közös sorba teszi a számot.
+ * [askName]: betevéskor megkérdezi, ki teszi be; [fair]: igazságos körforgás a betevők között;
+ * [guestLock]: a vendégek csak számot tehetnek be (lejátszás cseréje, fájl- és listaműveletek, beállítások
+ * zárolva). [recentNames]: a legutóbbi betevők nevei (a legfrissebb elöl).
+ */
+data class PartySettings(
+    val enabled: Boolean = false,
+    val askName: Boolean = true,
+    val fair: Boolean = true,
+    val guestLock: Boolean = false,
+    val recentNames: List<String> = emptyList(),
+) {
+    val locked: Boolean get() = enabled && guestLock
+
+    companion object {
+        const val MAX_RECENT_NAMES = 8
+        const val MAX_NAME_LENGTH = 30
+
+        fun cleanName(name: String): String? = name.trim().take(MAX_NAME_LENGTH).takeIf { it.isNotEmpty() }
+
+        /** A név a lista elejére kerül (kis- és nagybetűtől független ismétlés nélkül), legfeljebb 8 név. */
+        fun withRecentName(names: List<String>, name: String): List<String> {
+            val clean = cleanName(name) ?: return names
+            return (listOf(clean) + names.filterNot { it.equals(clean, ignoreCase = true) }).take(MAX_RECENT_NAMES)
+        }
+
+        fun encodeNames(names: List<String>): String = names.joinToString("\n")
+
+        fun decodeNames(text: String?): List<String> =
+            text.orEmpty().split('\n').mapNotNull { cleanName(it) }.distinctBy { it.lowercase() }.take(MAX_RECENT_NAMES)
+    }
+}
+
 /** Mit rejtsen el a zenetár: kizárt mappák és a túl rövid hangfájlok. */
 data class LibraryFilter(
     val excludedFolders: Set<String> = emptySet(),
@@ -247,6 +281,37 @@ class SettingsRepository(context: Context) {
             )
         }
         .distinctUntilChanged()
+
+    val party: Flow<PartySettings> = dataStore.data
+        .map { prefs ->
+            PartySettings(
+                enabled = prefs[KEY_PARTY_ENABLED] ?: false,
+                askName = prefs[KEY_PARTY_ASK_NAME] ?: true,
+                fair = prefs[KEY_PARTY_FAIR] ?: true,
+                guestLock = prefs[KEY_PARTY_LOCK] ?: false,
+                recentNames = PartySettings.decodeNames(prefs[KEY_PARTY_NAMES]),
+            )
+        }
+        .distinctUntilChanged()
+
+    suspend fun setPartyEnabled(enabled: Boolean) = dataStore.edit {
+        it[KEY_PARTY_ENABLED] = enabled
+        // Kikapcsoláskor a vendégzár is feloldódik, hogy a következő parti ne zárva induljon.
+        if (!enabled) it[KEY_PARTY_LOCK] = false
+    }
+
+    suspend fun setPartyAskName(enabled: Boolean) = dataStore.edit { it[KEY_PARTY_ASK_NAME] = enabled }
+
+    suspend fun setPartyFair(enabled: Boolean) = dataStore.edit { it[KEY_PARTY_FAIR] = enabled }
+
+    suspend fun setPartyLock(enabled: Boolean) = dataStore.edit { it[KEY_PARTY_LOCK] = enabled }
+
+    suspend fun rememberPartyName(name: String) = dataStore.edit {
+        val names = PartySettings.withRecentName(PartySettings.decodeNames(it[KEY_PARTY_NAMES]), name)
+        it[KEY_PARTY_NAMES] = PartySettings.encodeNames(names)
+    }
+
+    suspend fun clearPartyNames() = dataStore.edit { it.remove(KEY_PARTY_NAMES) }
 
     val headset: Flow<HeadsetSettings> = dataStore.data
         .map { prefs ->
@@ -433,5 +498,10 @@ class SettingsRepository(context: Context) {
         val KEY_EQ_PRESET = stringPreferencesKey("eq_preset")
         val KEY_EQ_CUSTOM = stringPreferencesKey("eq_custom_levels")
         val KEY_BASS_BOOST = intPreferencesKey("bass_boost")
+        val KEY_PARTY_ENABLED = booleanPreferencesKey("party_enabled")
+        val KEY_PARTY_ASK_NAME = booleanPreferencesKey("party_ask_name")
+        val KEY_PARTY_FAIR = booleanPreferencesKey("party_fair")
+        val KEY_PARTY_LOCK = booleanPreferencesKey("party_guest_lock")
+        val KEY_PARTY_NAMES = stringPreferencesKey("party_recent_names")
     }
 }

@@ -53,6 +53,8 @@ import io.github.x1wer.szabadzene.data.settings.EqSettings
 import io.github.x1wer.szabadzene.data.settings.HeadsetSettings
 import io.github.x1wer.szabadzene.data.settings.LibraryFilter
 import io.github.x1wer.szabadzene.data.settings.LibraryLayout
+import io.github.x1wer.szabadzene.data.settings.PartySettings
+import io.github.x1wer.szabadzene.ui.party.PartyLockedPanel
 import io.github.x1wer.szabadzene.data.settings.PlayButtonMode
 import io.github.x1wer.szabadzene.ui.library.LibraryTabsDialog
 import io.github.x1wer.szabadzene.ui.library.sectionsSummary
@@ -118,6 +120,22 @@ fun SettingsScreen(
     PlayCountImportHost(importCountsRequest)
     val language = currentAppLanguage()
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val party by settings.party.collectAsStateWithLifecycle(PartySettings())
+
+    if (party.locked) {
+        // Vendégzár: a beállítások helyén csak a feloldás (hosszú nyomással).
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
+            PartyLockedPanel(
+                onUnlock = { scope.launch { settings.setPartyLock(false) } },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(contentPadding),
+            )
+        }
+        return
+    }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
@@ -195,6 +213,41 @@ fun SettingsScreen(
                 value = stringResource(playButtonsLabel(playbackPrefs.playButtons)),
                 tag = "setting_play_buttons",
             ) { dialog = SettingsDialog.PLAY_BUTTONS }
+
+            SectionHeader(stringResource(R.string.settings_section_party))
+            SwitchSetting(
+                title = stringResource(R.string.settings_party_mode),
+                description = stringResource(R.string.settings_party_mode_desc),
+                checked = party.enabled,
+                tag = "setting_party_mode",
+            ) { enabled -> scope.launch { settings.setPartyEnabled(enabled) } }
+            if (party.enabled) {
+                SwitchSetting(
+                    title = stringResource(R.string.settings_party_ask_name),
+                    description = stringResource(R.string.settings_party_ask_name_desc),
+                    checked = party.askName,
+                    tag = "setting_party_ask_name",
+                ) { enabled -> scope.launch { settings.setPartyAskName(enabled) } }
+                SwitchSetting(
+                    title = stringResource(R.string.settings_party_fair),
+                    description = stringResource(R.string.settings_party_fair_desc),
+                    checked = party.fair,
+                    tag = "setting_party_fair",
+                ) { enabled -> scope.launch { settings.setPartyFair(enabled) } }
+                SwitchSetting(
+                    title = stringResource(R.string.settings_party_lock),
+                    description = stringResource(R.string.settings_party_lock_desc),
+                    checked = party.guestLock,
+                    tag = "setting_party_lock",
+                ) { enabled -> scope.launch { settings.setPartyLock(enabled) } }
+                if (party.recentNames.isNotEmpty()) {
+                    ClickableSetting(
+                        title = stringResource(R.string.settings_party_clear_names),
+                        value = party.recentNames.joinToString(", "),
+                        tag = "setting_party_clear_names",
+                    ) { scope.launch { settings.clearPartyNames() } }
+                }
+            }
 
             SectionHeader(stringResource(R.string.settings_section_sound))
             ClickableSetting(

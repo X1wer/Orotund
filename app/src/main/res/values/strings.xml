@@ -523,4 +523,32 @@ To only take it off a playlist, use “Remove from this playlist” instead.</st
     <!-- Engedély ébresztőalkalmazásoknak (a rendszer engedélykérő ablaka mutatja) -->
     <string name="permission_alarm_playlists_label">read Orotund playlists for alarms</string>
     <string name="permission_alarm_playlists_description">read your Orotund playlists and favourites and play them as alarm sounds (without changing anything)</string>
+    <!-- Közös sor és parti mód (1.9.0) -->
+    <string name="party_who_adds">Who\'s adding this?</string>
+    <string name="party_name_label">Name</string>
+    <string name="party_add_button">Add</string>
+    <string name="party_without_name">Without a name</string>
+    <string name="party_unlock">Unlock</string>
+    <string name="party_unlock_hint">Touch and hold to unlock</string>
+    <string name="party_locked_title">Guest lock is on</string>
+    <string name="party_locked_body">During the party, guests can only add songs to the shared queue. Settings are available again after unlocking.</string>
+    <string name="toast_party_added">%2$s added: %1$s</string>
+    <string name="toast_party_locked">Guest lock is on: you can only add songs to the queue.</string>
+    <string name="queue_added_marker">added</string>
+    <string name="queue_added_by">%1$s · added by %2$s</string>
+    <plurals name="queue_upcoming_added">
+        <item quantity="one">%d added song plays next</item>
+        <item quantity="other">%d added songs play next</item>
+    </plurals>
+    <string name="queue_party_hint">Party mode: tapping a song adds it to the shared queue.</string>
+    <string name="settings_section_party">Party mode</string>
+    <string name="settings_party_mode">Party mode</string>
+    <string name="settings_party_mode_desc">Tapping a song adds it to the shared queue instead of replacing what\'s playing. Added songs play in the order they were added.</string>
+    <string name="settings_party_ask_name">Ask who\'s adding</string>
+    <string name="settings_party_ask_name_desc">The queue shows who added each song.</string>
+    <string name="settings_party_fair">Fair order</string>
+    <string name="settings_party_fair_desc">Songs from different people take turns, so nobody can fill the whole queue.</string>
+    <string name="settings_party_lock">Guest lock</string>
+    <string name="settings_party_lock_desc">Guests can only add songs. Replacing the queue, removing songs, editing files and lists, and Settings are locked. To unlock, touch and hold the button in Settings.</string>
+    <string name="settings_party_clear_names">Forget saved names</string>
 </resources>

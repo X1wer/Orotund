@@ -544,7 +544,7 @@ A kiolvasott adatok (CSV, .m3u8) személyesek, a projekten kívül maradnak.
 ### Aláírt kiadás – 1.5.0 (2026-11-16)
 - Új, saját Orotund-kulcs (PKCS12, RSA 4096, alias `orotund`; a tanúsítvány SHA-256-ja a README-ben). A kulcstár és
   a DPAPI-val védett jelszófájl a felhasználói profil kulcsmappájában van, a kiadási szkriptek a projekten kívül
-  (`outputs/Orotund-release`): a jelszó csak az apksigner folyamat környezetében él.
+  (`gh-appstore/Orotund-release`): a jelszó csak az apksigner folyamat környezetében él.
 - A kiadási build (R8) eddig nem fordult: a JAudioTagger AWT/ImageIO hivatkozásaira `-dontwarn`, a könyvtárra
   `-keep` (reflexió). Kézzel ellenőrizve az aláírt APK `Clean_API_37`-en: indítás, zenetár, lejátszás,
   címkeolvasás és -írás (rendszer-jóváhagyással), hiba nélkül.
@@ -633,3 +633,36 @@ A kiolvasott adatok (CSV, .m3u8) személyesek, a projekten kívül maradnak.
   kulcsával). A kiadási változatot az emulátoron a Headphone Alarm 1.2.0 kiadási változatával együtt is kipróbáltuk
   (1.7.0 → 1.8.0 frissítés, az engedély megmaradt; hangos Kedvencek-ébresztés a Zengőben, oldalra húzás után a zene
   tovább szólt). A RepoShelf-katalógushoz nem kellett nyúlni.
+
+---
+
+## 13. rész – közös sor (Spotify-szerű) és parti mód · KÉSZ, KIADATLAN (2026-12-22) · 1.9.0
+
+- A felhasználó kérése: ha többen vannak, a Spotifyhoz hasonlóan lehessen egymás után számokat betenni, és ezek
+  a hozzáadás sorrendjében szóljanak. Az 1. szint (közös sor) és a 2. szint (parti mód egy telefonon) készült el.
+  A 3. szint (vendégek más telefonról, Bluetooth-on) csak terv, lásd az ATADAS.md-t.
+- Közös sor: a „Hozzáadás a várólistához” a mostani szám után már betett számok mögé, a lista többi része elé tesz
+  (korábban a hátralévő lista legvégére). A „Lejátszás következőként” közvetlenül a mostani után, a megadott
+  sorrendben. Mindkettő a `QUEUE_ADD` munkamenet-parancson megy (`PlaybackService.queueTracks`). A betett elemek
+  jelölése (`QueueMark`: ki tette be) a `MediaMetadata` extráiban van, és a várólistával együtt mentődik
+  (Room 4-es séma: `queue_items.queued`, `added_by`, AutoMigration 3→4). Keverésnél a kevert sorrendben kerül a helyére.
+- Parti mód (Beállítások → Parti mód, `PartySettings`):
+  - a számra koppintás betevés (üres vagy véget ért sornál el is indul);
+  - névkérés: a legutóbbi 8 név egy koppintással választható;
+  - igazságos sorrend: körforgás a betevők között, a most szóló betett szám is beszámít
+    (`QueueLogic.userQueuePosition`);
+  - vendégzár: a menükben csak a „Hozzáadás a várólistához” marad; a Lejátszás/Keverés, a várólista szerkesztése
+    és a listák átrendezése tiltott; a Beállítások helyén csak a hosszú nyomással működő „Feloldás” látszik.
+    A parti mód kikapcsolása a zárat is feloldja.
+- A várólista képernyője: „N betett szám következik”, a sorokban „X tette be”.
+- Tesztek, ténylegesen lefuttatva:
+  - JVM 175/175 (új: `QueueLogicTest` +6, `PartySettingsTest` 5);
+  - műszeres 57/57 a `Medium_Phone_API_37.0` emulátoron (új: `SharedQueueTest` 2 – a valódi szolgáltatáson át a
+    betevési sorrend és az igazságos sorrend, valamint a felületen a parti mód névkérése; `MigrationTest` 3→4;
+    a `DatabaseTest` a jelöléseket is menti és visszatölti);
+  - lint 0 hiba.
+  - Kézzel az emulátoron: a parti mód beállításai és a névkérő ablak, két névvel betevés. A várólista
+    képernyőjét kézzel nem néztük meg, mert közben egy másik munkamenet használta ugyanazt az emulátort. A
+    jelölés eljutását a felületig a `SharedQueueTest` ellenőrzi.
+- Verzió 1.9.0 (versionCode 15). Nincs kiadva, nincs feltöltve.
+

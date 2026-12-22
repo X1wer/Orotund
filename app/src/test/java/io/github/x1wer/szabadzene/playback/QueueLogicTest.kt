@@ -101,4 +101,72 @@ class QueueLogicTest {
         assertEquals(emptyList<Int>(), QueueLogic.decodeOrder(""))
         assertEquals(listOf(1, 2), QueueLogic.decodeOrder("1,x,2"))
     }
+
+    // --- Betett számok (közös sor) ---
+
+    private fun m(name: String?) = QueueMark(name)
+
+    @Test
+    fun queuedTracksPlayInTheOrderTheyWereAdded() {
+        // 0 szól, 1–3 a lista többi része; az első betett szám a mostani mögé kerül.
+        val marks = MutableList<QueueMark?>(4) { null }
+        val order = (0..3).toList()
+        assertEquals(1, QueueLogic.userQueuePosition(order, 0, marks, null, fair = false))
+        // Ha már van két betett szám (1, 2), a harmadik ezek mögé kerül, nem a mostani mögé.
+        marks[1] = m(null); marks[2] = m(null)
+        assertEquals(3, QueueLogic.userQueuePosition(order, 0, marks, null, fair = false))
+    }
+
+    @Test
+    fun queuedSegmentFollowsShuffledOrder() {
+        // Kevert sorrend: 2 szól, utána 4 (betett), 0, 1, 3.
+        val order = listOf(2, 4, 0, 1, 3)
+        val marks = listOf(null, null, null, null, m("Anna"))
+        assertEquals(2, QueueLogic.userQueuePosition(order, 2, marks, "Béla", fair = false))
+        assertEquals(1, QueueLogic.upcomingQueuedCount(order, 2, marks))
+    }
+
+    @Test
+    fun fairOrderInterleavesPeople() {
+        // 0 szól; Anna három számot tett be (1, 2, 3), a lista folytatása 4.
+        val order = (0..4).toList()
+        val marks = listOf(null, m("Anna"), m("Anna"), m("Anna"), null)
+        // Béla első száma Anna első száma után jön (pozíció 2), nem a három mögé.
+        assertEquals(2, QueueLogic.userQueuePosition(order, 0, marks, "Béla", fair = true))
+        // Igazságos sorrend nélkül a betett számok végére.
+        assertEquals(4, QueueLogic.userQueuePosition(order, 0, marks, "Béla", fair = false))
+        // Anna negyedik száma a sor végére kerül.
+        assertEquals(4, QueueLogic.userQueuePosition(order, 0, marks, "anna ", fair = true))
+    }
+
+    @Test
+    fun fairOrderSecondRound() {
+        // Sor: A0 B0 A1 A2 (indexek 1–4), 0 szól. Béla második száma A1 után, A2 elé.
+        val order = (0..5).toList()
+        val marks = listOf(null, m("Anna"), m("Béla"), m("Anna"), m("Anna"), null)
+        assertEquals(4, QueueLogic.userQueuePosition(order, 0, marks, "Béla", fair = true))
+        // Cili első száma az első kör végére (B0 után).
+        assertEquals(3, QueueLogic.userQueuePosition(order, 0, marks, "Cili", fair = true))
+    }
+
+    @Test
+    fun fairOrderCountsTheTrackNowPlaying() {
+        // Anna száma szól (0), Anna következő száma (1) már a sorban: Béla első száma elé kerül.
+        val order = (0..2).toList()
+        val marks = listOf(m("Anna"), m("Anna"), null)
+        assertEquals(1, QueueLogic.userQueuePosition(order, 0, marks, "Béla", fair = true))
+    }
+
+    @Test
+    fun restoreKeepsMarksOfAvailableTracks() {
+        val s = SavedQueue(
+            trackIds = listOf(1, 2, 3), currentIndex = 0, positionMs = 0, repeatMode = 0,
+            shuffleEnabled = false, shuffleOrder = emptyList(), marks = listOf(null, m("Kati"), m(null)),
+        )
+        val r = QueueLogic.restore(s, available(1, 3))!!
+        assertEquals(listOf(null, m(null)), r.marks)
+        // Régi mentés (jelölések nélkül): minden elem jelöletlen.
+        val old = QueueLogic.restore(saved(listOf(1, 2), current = 0), available(1, 2))!!
+        assertEquals(listOf<QueueMark?>(null, null), old.marks)
+    }
 }

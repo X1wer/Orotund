@@ -519,4 +519,32 @@ Ha csak egy listából vennéd ki, az „Eltávolítás ebből a listából” p
     <!-- Engedély ébresztőalkalmazásoknak (a rendszer engedélykérő ablaka mutatja) -->
     <string name="permission_alarm_playlists_label">a Zengő lejátszási listáinak olvasása ébresztéshez</string>
     <string name="permission_alarm_playlists_description">a Zengő lejátszási listáinak és kedvenceinek olvasása és lejátszása ébresztőhangként (módosítás nélkül)</string>
+    <!-- Közös sor és parti mód (1.9.0) -->
+    <string name="party_who_adds">Ki teszi be?</string>
+    <string name="party_name_label">Név</string>
+    <string name="party_add_button">Betevés</string>
+    <string name="party_without_name">Név nélkül</string>
+    <string name="party_unlock">Feloldás</string>
+    <string name="party_unlock_hint">A feloldáshoz nyomd hosszan</string>
+    <string name="party_locked_title">Vendégzár bekapcsolva</string>
+    <string name="party_locked_body">A parti alatt a vendégek csak számot tehetnek be a közös sorba. A beállítások a feloldás után érhetők el újra.</string>
+    <string name="toast_party_added">%2$s betette: %1$s</string>
+    <string name="toast_party_locked">Vendégzár: csak számot lehet betenni a sorba.</string>
+    <string name="queue_added_marker">betett szám</string>
+    <string name="queue_added_by">%1$s · %2$s tette be</string>
+    <plurals name="queue_upcoming_added">
+        <item quantity="one">%d betett szám következik</item>
+        <item quantity="other">%d betett szám következik</item>
+    </plurals>
+    <string name="queue_party_hint">Parti mód: a számra koppintva a közös sorba kerül.</string>
+    <string name="settings_section_party">Parti mód</string>
+    <string name="settings_party_mode">Parti mód</string>
+    <string name="settings_party_mode_desc">A számra koppintva a szám a közös sorba kerül, a szóló lista nem cserélődik le. A betett számok a betevés sorrendjében szólnak.</string>
+    <string name="settings_party_ask_name">Név kérése betevéskor</string>
+    <string name="settings_party_ask_name_desc">A várólistán látszik, ki melyik számot tette be.</string>
+    <string name="settings_party_fair">Igazságos sorrend</string>
+    <string name="settings_party_fair_desc">A betevők számai felváltva jönnek, így senki sem foglalhatja el az egész sort.</string>
+    <string name="settings_party_lock">Vendégzár</string>
+    <string name="settings_party_lock_desc">A vendégek csak számot tehetnek be. A lista lecserélése, a számok törlése, a fájlok és listák szerkesztése és a Beállítások zárolva vannak. A feloldáshoz a Beállításokban nyomd hosszan a gombot.</string>
+    <string name="settings_party_clear_names">Mentett nevek törlése</string>
 </resources>

@@ -41,6 +41,12 @@ Két dologra külön figyel:
 - Az „Előző” gomb előbb a szám elejére teker; az első néhány másodpercben (alapból 10, állítható) az előző számra lép.
 - Kedvencek és saját lejátszási listák (áthúzással átrendezhetők); szerkeszthető várólista
   („Lejátszás következőként”, hozzáfűzés, átrendezés, eltávolítás).
+- **Közös sor (Spotify-szerű):** a „Hozzáadás a várólistához” a számot a mostani szám után már betett számok
+  mögé teszi, a lista többi része elé, így a betett számok a betevés sorrendjében szólnak.
+- **Parti mód** (Beállítások → Parti mód): a számra koppintás a közös sorba teszi a számot (üres sornál el is
+  indítja); választható, hogy betevéskor kérje-e a nevet (a várólistán látszik, ki mit tett be), igazságos
+  körforgás a betevők között, és **vendégzár** (a vendégek csak számot tehetnek be; feloldás a Beállításokban
+  hosszú nyomással).
 - Háttérlejátszás, értesítési és zárolási képernyős vezérlés, fejhallgató/Bluetooth gombok, hangfókusz-kezelés.
 - A várólista, az aktuális szám, a pozíció, az ismétlés és a véletlen mód újraindítás után visszaáll
   (a zene magától nem indul el).
@@ -153,6 +159,9 @@ indítja a beolvasást; Android 9-en `adb shell am broadcast -a android.intent.a
   adható meg, mely fülek látszanak.
 - **Kijelölés:** a Számok fülön a fejléc kijelölés gombjával vagy egy számot hosszan nyomva; a felső sáv
   „⋮” gombja a közös műveleteket nyitja. A Vissza gomb kilép a kijelölésből.
+- **Parti:** Beállítások → Parti mód. Bekapcsolva bárki koppinthat egy számra, és az a közös sorba kerül
+  (a lista nem cserélődik le); a várólista tetején látszik, hány betett szám következik. Vendégzárnál a
+  Beállítások helyén csak a „Feloldás” gomb marad (hosszan nyomva oldja fel).
 - **Betű- és ikonméret:** Beállítások → Megjelenés.
 - **Dalszöveg:** a teljes lejátszó fejlécében a „Dalszöveg” nézet; ha nincs, „Dalszöveg hozzáadása”
   (kézzel vagy .lrc/.txt fájlból). Mentéskor a rendszer engedélyt kér a fájl módosítására.

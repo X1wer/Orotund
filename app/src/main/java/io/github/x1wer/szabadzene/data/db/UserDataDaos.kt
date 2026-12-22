@@ -153,9 +153,9 @@ interface QueueDao {
 
     /** A teljes várólista és az állapot mentése egy tranzakcióban. */
     @Transaction
-    suspend fun saveAll(trackIds: List<Long>, state: PlaybackStateEntity) {
+    suspend fun saveAll(items: List<QueueItemEntity>, state: PlaybackStateEntity) {
         clearItems()
-        insertItems(trackIds.mapIndexed { index, id -> QueueItemEntity(index, id) })
+        insertItems(items)
         saveState(state)
     }
 }

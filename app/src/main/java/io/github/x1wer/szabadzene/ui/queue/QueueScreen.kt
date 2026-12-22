@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,8 +55,15 @@ fun QueueScreen(allTracks: List<Track>, onBack: () -> Unit) {
     val playback by container.player.state.collectAsStateWithLifecycle()
     val byId = remember(allTracks) { allTracks.associateBy { it.id.toString() } }
     val unknownArtist = stringResource(R.string.unknown_artist)
-    val canReorder = !playback.shuffle
+    val locked = menu.party.locked
+    val canReorder = !playback.shuffle && !locked
     val removeLabel = stringResource(R.string.action_remove_from_queue)
+    val queuedLabel = stringResource(R.string.queue_added_marker)
+    // A most szóló után sorban következő betett számok (a közös sor).
+    val upcomingQueued = remember(queue) {
+        val at = queue.indexOfFirst { it.isCurrent }
+        queue.drop(at + 1).takeWhile { it.queued }.size
+    }
 
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -76,7 +84,22 @@ fun QueueScreen(allTracks: List<Track>, onBack: () -> Unit) {
                     }
                 },
             )
-            if (!canReorder && queue.isNotEmpty()) {
+            if (upcomingQueued > 0 || menu.party.enabled) {
+                Text(
+                    if (upcomingQueued > 0) {
+                        pluralStringResource(R.plurals.queue_upcoming_added, upcomingQueued, upcomingQueued)
+                    } else {
+                        stringResource(R.string.queue_party_hint)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("queue_upcoming")
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            if (playback.shuffle && !locked && queue.isNotEmpty()) {
                 Text(
                     stringResource(R.string.queue_shuffle_note),
                     style = MaterialTheme.typography.bodyMedium,
@@ -109,14 +132,21 @@ fun QueueScreen(allTracks: List<Track>, onBack: () -> Unit) {
                         .fillMaxSize(),
                 ) { entry: QueueEntry, _, _, handle ->
                     val track = byId[entry.mediaId]
+                    val artist = entry.artist ?: track?.artist ?: unknownArtist
                     TrackRow(
                         title = entry.title.ifBlank { track?.title.orEmpty() },
-                        subtitle = entry.artist ?: track?.artist ?: unknownArtist,
+                        subtitle = when {
+                            entry.addedBy != null -> stringResource(R.string.queue_added_by, artist, entry.addedBy)
+                            entry.queued -> "$artist · $queuedLabel"
+                            else -> artist
+                        },
                         trackId = entry.mediaId.toLongOrNull(),
                         isCurrent = entry.isCurrent,
-                        onPlay = { container.player.playQueueItem(entry.index) },
+                        onPlay = { if (!locked) container.player.playQueueItem(entry.index) },
                         onMenu = {
-                            if (track != null) {
+                            if (locked) {
+                                // Vendégzár: a várólistán nincs mit tenni (betenni a zenetárból lehet).
+                            } else if (track != null) {
                                 menu.open(track, TrackMenuContext.Queue(entry.index))
                             } else {
                                 // A szám már nincs a zenetárban: csak az eltávolítás értelmes.

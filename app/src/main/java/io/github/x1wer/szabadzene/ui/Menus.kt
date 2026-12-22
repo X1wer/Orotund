@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,7 +47,10 @@ import io.github.x1wer.szabadzene.ui.components.TrackAction
 import io.github.x1wer.szabadzene.ui.components.TrackActionsSheet
 import io.github.x1wer.szabadzene.ui.edit.FileActionsHost
 import io.github.x1wer.szabadzene.ui.sound.SleepTimerDialog
+import io.github.x1wer.szabadzene.data.settings.PartySettings
 import io.github.x1wer.szabadzene.data.settings.PlaybackPrefs
+import io.github.x1wer.szabadzene.ui.party.PARTY_LOCK_ALLOWED_ACTIONS
+import io.github.x1wer.szabadzene.ui.party.PartyNameDialog
 import io.github.x1wer.szabadzene.data.settings.SkipSettings
 import io.github.x1wer.szabadzene.playback.RepeatSetting
 import io.github.x1wer.szabadzene.ui.player.PlayCountDialog
@@ -83,9 +87,28 @@ data class CollectionMenuRequest(
     val origin: PlaybackOrigin? = null,
 )
 
+/** Betevés a közös sorba (parti módban előtte a név bekérése). */
+data class QueueRequest(val tracks: List<Track>, val playNext: Boolean, val start: Boolean)
+
 /** A menük közös állapota: bármelyik képernyő megnyithatja, a megjelenítés egy helyen történik. */
 @Stable
 class MenuState {
+    /** A parti mód beállításai (a [MenuHost] tartja frissen). */
+    var party by mutableStateOf(PartySettings())
+
+    /** Függő betevés: a [MenuHost] végrehajtja (parti módban a név bekérése után). */
+    var pendingQueue by mutableStateOf<QueueRequest?>(null)
+
+    /**
+     * Számok betevése a közös sorba (vagy [playNext]-nél közvetlenül a mostani után). [start]: ha nem szól
+     * semmi, induljon is el (parti módban a számra koppintás).
+     */
+    fun requestQueue(tracks: List<Track>, playNext: Boolean = false, start: Boolean = false) {
+        if (tracks.isEmpty()) return
+        close()
+        pendingQueue = QueueRequest(tracks, playNext, start)
+    }
+
     private var trackRequest by mutableStateOf<TrackMenuRequest?>(null)
     var collectionRequest by mutableStateOf<CollectionMenuRequest?>(null)
         private set
@@ -183,6 +206,55 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
         scope.launch { snackbar.showSnackbar(text) }
     }
 
+    val party by container.settings.party.collectAsStateWithLifecycle(PartySettings())
+    LaunchedEffect(party) { menu.party = party }
+
+    /** A betevés végrehajtása (a parti mód igazságos sorrendjével, ha be van kapcsolva). */
+    fun performQueue(request: QueueRequest, name: String?) {
+        val tracks = request.tracks
+        val fair = party.enabled && party.fair
+        if (request.playNext) {
+            container.player.playNext(tracks, addedBy = name)
+        } else {
+            container.player.addToQueue(tracks, addedBy = name, fair = fair, start = request.start)
+        }
+        if (name != null) container.appScope.launch { container.settings.rememberPartyName(name) }
+        val single = tracks.singleOrNull()
+        notify(
+            when {
+                request.playNext && single != null -> resources.getString(R.string.toast_play_next, single.title)
+                request.playNext -> resources.getQuantityString(R.plurals.toast_tracks_play_next, tracks.size, tracks.size)
+                single != null && name != null -> resources.getString(R.string.toast_party_added, single.title, name)
+                single != null -> resources.getString(R.string.toast_added_to_queue, single.title)
+                else -> resources.getQuantityString(R.plurals.toast_tracks_added_to_queue, tracks.size, tracks.size)
+            },
+        )
+    }
+
+    menu.pendingQueue?.let { request ->
+        if (party.enabled && party.askName) {
+            PartyNameDialog(
+                trackTitle = request.tracks.singleOrNull()?.title,
+                trackCount = request.tracks.size,
+                recentNames = party.recentNames,
+                onPick = { name ->
+                    menu.pendingQueue = null
+                    performQueue(request, name)
+                },
+                onDismiss = { menu.pendingQueue = null },
+            )
+        } else {
+            LaunchedEffect(request) {
+                menu.pendingQueue = null
+                performQueue(request, null)
+            }
+        }
+    }
+
+    /** Vendégzár alatt csak a betevés marad a menükben. */
+    fun List<TrackAction>.lockFiltered(): List<TrackAction> =
+        if (party.locked) filter { it.tag in PARTY_LOCK_ALLOWED_ACTIONS } else this
+
     val track = menu.openTrack
     val trackContext = menu.openContext
     if (track != null && trackContext != null) {
@@ -190,12 +262,10 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
         val actions = buildList {
             if (trackContext == TrackMenuContext.Library || trackContext is TrackMenuContext.Playlist) {
                 add(TrackAction(stringResource(R.string.action_play_next), Icons.Rounded.QueuePlayNext, "action_play_next") {
-                    container.player.playNext(track)
-                    notify(resources.getString(R.string.toast_play_next, track.title))
+                    menu.requestQueue(listOf(track), playNext = true)
                 })
                 add(TrackAction(stringResource(R.string.action_add_to_queue), Icons.Rounded.AddToQueue, "action_add_to_queue") {
-                    container.player.addToQueue(track)
-                    notify(resources.getString(R.string.toast_added_to_queue, track.title))
+                    menu.requestQueue(listOf(track))
                 })
             }
             if (trackContext is TrackMenuContext.Queue) {
@@ -250,7 +320,7 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
             add(TrackAction(stringResource(R.string.action_delete_file), Icons.Rounded.DeleteForever, "action_delete_file") {
                 menu.deleteFiles = listOf(track)
             })
-        }
+        }.lockFiltered()
         TrackActionsSheet(
             title = track.title,
             subtitle = track.artist ?: unknownArtist,
@@ -272,12 +342,10 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
                 container.player.playShuffled(tracks)
             })
             add(TrackAction(stringResource(R.string.action_play_next), Icons.Rounded.QueuePlayNext, "action_play_next") {
-                container.player.playNext(tracks)
-                notify(resources.getQuantityString(R.plurals.toast_tracks_play_next, tracks.size, tracks.size))
+                menu.requestQueue(tracks, playNext = true)
             })
             add(TrackAction(stringResource(R.string.action_add_to_queue), Icons.Rounded.AddToQueue, "action_add_to_queue") {
-                container.player.addToQueue(tracks)
-                notify(resources.getQuantityString(R.plurals.toast_tracks_added_to_queue, tracks.size, tracks.size))
+                menu.requestQueue(tracks)
             })
             add(TrackAction(stringResource(R.string.action_add_to_playlist), Icons.AutoMirrored.Rounded.PlaylistAdd, "action_add_to_playlist") {
                 menu.addToPlaylist = tracks
@@ -305,8 +373,8 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
                 })
             }
             addAll(request.extraActions)
-        }
-        val shown = if (tracks.isEmpty()) request.extraActions else actions
+        }.lockFiltered()
+        val shown = if (tracks.isEmpty()) request.extraActions.lockFiltered() else actions
         TrackActionsSheet(
             title = request.title,
             subtitle = request.subtitle,

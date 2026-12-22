@@ -2,6 +2,7 @@ package io.github.x1wer.szabadzene.playback
 
 import io.github.x1wer.szabadzene.data.db.PlaybackStateEntity
 import io.github.x1wer.szabadzene.data.db.QueueDao
+import io.github.x1wer.szabadzene.data.db.QueueItemEntity
 
 /** A várólista és a lejátszási állapot tartós tárolása a helyi adatbázisban. */
 class QueueStore(
@@ -20,12 +21,16 @@ class QueueStore(
             repeatMode = state.repeatMode,
             shuffleEnabled = state.shuffleEnabled,
             shuffleOrder = QueueLogic.decodeOrder(state.shuffleOrder),
+            marks = items.map { if (it.queued) QueueMark(it.addedBy) else null },
         )
     }
 
     suspend fun save(queue: SavedQueue) {
         dao.saveAll(
-            trackIds = queue.trackIds,
+            items = queue.trackIds.mapIndexed { index, id ->
+                val mark = queue.marks.getOrNull(index)
+                QueueItemEntity(index, id, queued = mark != null, addedBy = mark?.addedBy)
+            },
             state = PlaybackStateEntity(
                 currentIndex = queue.currentIndex,
                 positionMs = queue.positionMs,

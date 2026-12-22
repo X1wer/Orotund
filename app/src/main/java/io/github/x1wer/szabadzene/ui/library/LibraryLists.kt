@@ -109,6 +109,9 @@ fun TrackList(
                 onPlay = {
                     if (selecting) {
                         selection?.onToggle(track)
+                    } else if (menu.party.enabled) {
+                        // Parti mód: a szám a közös sorba kerül (a lejátszott lista nem cserélődik).
+                        menu.requestQueue(listOf(track), start = true)
                     } else {
                         container?.recordPlaybackOrigin(origin)
                         container?.player?.playTracks(tracks, index)
@@ -182,7 +185,16 @@ fun rememberPlayAll(): (tracks: List<Track>, shuffle: Boolean) -> Unit {
     val prefsFlow = remember(container) { container?.settings?.playback ?: flowOf(PlaybackPrefs()) }
     val prefs by prefsFlow.collectAsStateWithLifecycle(PlaybackPrefs())
     val origin = LocalPlaybackOrigin.current
-    return { tracks, shuffle ->
+    val menu = LocalMenuState.current
+    return rememberPlayAllLambda@{ tracks, shuffle ->
+        if (menu.party.locked) {
+            // Vendégzár: a lejátszott lista nem cserélhető, csak számot lehet betenni.
+            scope.launch {
+                snackbar?.currentSnackbarData?.dismiss()
+                snackbar?.showSnackbar(resources.getString(R.string.toast_party_locked))
+            }
+            return@rememberPlayAllLambda
+        }
         container?.recordPlaybackOrigin(origin)
         val keepCurrent = prefs.playButtons == PlayButtonMode.AFTER_CURRENT
         val kept = container?.player?.playAll(tracks, shuffle, keepCurrent) == true

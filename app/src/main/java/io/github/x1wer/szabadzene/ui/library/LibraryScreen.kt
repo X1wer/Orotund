@@ -196,8 +196,12 @@ fun LibraryScreen(
                     selectedIds = if (selectedTracks.size == ordered.size) emptySet() else ordered.map { it.id }.toSet()
                 },
                 onPlay = {
-                    container?.recordPlaybackOrigin(PlaybackOrigin.LIBRARY)
-                    container?.player?.playTracks(selectedTracks, 0)
+                    if (menu.party.enabled) {
+                        menu.requestQueue(selectedTracks, start = true)
+                    } else {
+                        container?.recordPlaybackOrigin(PlaybackOrigin.LIBRARY)
+                        container?.player?.playTracks(selectedTracks, 0)
+                    }
                     exitSelection()
                 },
                 onMore = {

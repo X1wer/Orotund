@@ -442,7 +442,7 @@ fun PlaylistDetailScreen(
             ReorderableColumn(
                 items = items,
                 key = { it.entryId },
-                enabled = true,
+                enabled = !menu.party.locked,
                 onMove = { from, to ->
                     val fromEntry = items.getOrNull(from)?.entryId
                     val toEntry = items.getOrNull(to)?.entryId
@@ -462,11 +462,15 @@ fun PlaylistDetailScreen(
                     trackId = item.track.id,
                     isCurrent = item.track.id.toString() == currentMediaId,
                     onPlay = {
-                        container.recordPlaybackOrigin(PlaybackOrigin.playlist(playlistId))
-                        container.player.playTracks(tracks, index)
+                        if (menu.party.enabled) {
+                            menu.requestQueue(listOf(item.track), start = true)
+                        } else {
+                            container.recordPlaybackOrigin(PlaybackOrigin.playlist(playlistId))
+                            container.player.playTracks(tracks, index)
+                        }
                     },
                     onMenu = { menu.open(item.track, TrackMenuContext.Playlist(playlistId, item.entryId)) },
-                    leading = { DragHandle(handle, enabled = true) },
+                    leading = { DragHandle(handle, enabled = !menu.party.locked) },
                 )
             }
         }

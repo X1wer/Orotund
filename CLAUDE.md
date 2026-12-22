@@ -4,6 +4,13 @@ Offline, natív Android-zenelejátszó (Kotlin, Jetpack Compose, Material 3, Med
 követelménylista: `docs/KOVETELMENYEK.md`. A munka állapota részenként: `docs/ALLAPOT.md` –
 **minden munkamenet elején olvasd el, a végén frissítsd.**
 
+> **Munka elején és `/clear` után ELŐSZÖR az `ATADAS.md`-t olvasd el** (átadó napló, csak helyben,
+> `.git/info/exclude`), és minden munkaciklus végén frissítsd. A szülőmappa (`gh-appstore`) `CLAUDE.md`-jéből
+> csak a „Fejlesztői környezet” és a „Gyakori parancsok” rész érvényes ide, a RepoShelf A/B munkarendje nem.
+> Nyilvános vagy kulcsot érintő lépés (push, kiadás, aláírás, katalógus) csak a felhasználó jóváhagyásával.
+> A projekt helye 2026-12-21 óta: `C:\Users\Xiwer\Documents\Claude\gh-appstore\SzabadZene` (a régi
+> `outputs\...` útvonalak elavultak).
+
 ## Közös szabályok
 
 1. **A két kiemelt elvárást semmilyen okból nem szabad gyengíteni:** a számsorok legalább
@@ -46,9 +53,9 @@ io.github.x1wer.szabadzene
 ├── SzabadZeneApp / AppContainer   – kézi függőségkezelés, egy példányos összetevők
 ├── MainActivity                    – Compose-gazda, téma a beállításokból; onStart/onStop köti a MediaControllert
 ├── data/
-│   ├── db/          Room v3: tracks (gyorsítótár), playlists, playlist_entries, favorites,
+│   ├── db/          Room v4: tracks (gyorsítótár), playlists, playlist_entries, favorites,
 │   │                queue_items, playback_state, play_stats; DAO-k: TrackDao, PlaylistDao, FavoriteDao,
-│   │                QueueDao, PlayStatsDao (séma: app/schemas, AutoMigration 1→2→3, MigrationTest)
+│   │                QueueDao, PlayStatsDao (séma: app/schemas, AutoMigration 1→2→3→4, MigrationTest)
 │   ├── library/     MediaStoreScanner, LibraryRepository (szűrt + teljes folyam), Track,
 │   │                Id3TextReader, LibraryLogic (keresés, rendezés, csoportosítás, szűrés – tiszta Kotlin)
 │   ├── edit/        TagEditor (JAudioTagger: MP3 ID3v2.4/UTF-8, M4A, FLAC, OGG Vorbis – tiszta JVM),
@@ -119,11 +126,21 @@ io.github.x1wer.szabadzene
 - Tesztfájlok a JVM- és műszeres tesztekhez: `app/src/sharedTest/assets/audio/`
   (`python -I tools/generate_test_audio.py --fixtures`).
 - API 28-on a MediaStore-törlés a fájlt nem törli: `TrackFileEditor.deleteLegacy` a fájlt magától törli (regressziós teszt: `FileOperationsTest`).
-- Átadási dokumentumok: `README.md`, `docs/TESZTOSSZEFOGLALO.md`, `docs/LICENCEK.md`. Verzió: 1.8.0.
+- Átadási dokumentumok: `README.md`, `docs/TESZTOSSZEFOGLALO.md`, `docs/LICENCEK.md`. Verzió: 1.9.0.
 - A zenetár Lejátszás/Keverés gombja (`rememberPlayAll` → `PlayerConnection.playAll`): „a mostani szám
   végigszól” módban, ha szól zene, a `PLAY_KEEP_CURRENT` munkamenet-parancs megy a szolgáltatásnak, amely a
   most szóló elem körül cseréli le a várólistát (az elemet nem cseréli, így a lejátszás nem szakad meg).
 - Rövid visszajelzés a képernyőkből: `LocalSnackbarHost` (AppRoot adja).
+- Közös sor (1.9.0, Spotify-szerű): a „Hozzáadás a várólistához” és a „Lejátszás következőként” a
+  `QUEUE_ADD` munkamenet-parancson megy (`PlayerConnection.addToQueue/playNext` → `PlaybackService.queueTracks`).
+  A betett elemek jelölése (`QueueMark`, ki tette be) a `MediaMetadata` extráiban utazik (`withQueueMark` /
+  `queueMark`), így a felület is látja; mentés: `queue_items.queued` / `added_by` (Room v4). A beszúrás helye
+  tiszta logika: `QueueLogic.userQueuePosition` (a mostani után sorban következő jelölt elemek mögé, igazságos
+  módban körforgással). Ha egy elemet újra kell építeni (pl. `reloadTracks`), a jelölését át kell vinni.
+- Parti mód: `PartySettings` (DataStore); a `MenuState.party` / `requestQueue` és a `MenuHost` névkérő ablaka
+  (`ui/party/PartyUi.kt`). Bekapcsolva a számra koppintás betevés; vendégzárnál a menük csak a
+  `PARTY_LOCK_ALLOWED_ACTIONS` pontjait mutatják, a Lejátszás/Keverés tiltott, a Beállítások helyén a hosszú
+  nyomással feloldható panel van.
 - A zenetár fejléce `exitUntilCollapsedScrollBehavior`-ral tűnik el; a `nestedScroll` csak akkor kapcsolódik,
   amikor a fejléc látszik (keresésben és kijelölésben nem), különben a rejtett fejléc elnyelné a görgetést.
 - Műszeres tesztben a listákon középen húzz (a lista alja a navigációs sáv mögé fut), és számíts rá, hogy a
@@ -145,7 +162,7 @@ io.github.x1wer.szabadzene
   `Application.onCreate` ELŐTT is elérheti, ezért a tárolót ne `onCreate`-ben hozd létre.
 - Riasztási hangfolyamon (`USAGE_ALARM`) a Media3 automatikus hangfókusz-kezelése nem használható (kivételt dob):
   az `AlarmPlayback` ilyenkor maga kéri a fókuszt.
-- Kiadási aláírás (1.5.0 óta): saját Orotund-kulcs a repón kívül, build: `outputs\Orotund-release\build-orotund-release.ps1`
+- Kiadási aláírás (1.5.0 óta): saját Orotund-kulcs a repón kívül, build: `..\Orotund-release\build-orotund-release.ps1`
   (kimenet: `dist\Orotund-<verzió>.apk`); más app kulcsát ne használd.
 - Ha a gépre telefon is csatlakoztatva van, a `connectedDebugAndroidTest` MINDEN eszközön futna: állítsd be az
   `ANDROID_SERIAL` változót az emulátorra (pl. `emulator-5554`), a valódi telefonra ne települjön teszt.

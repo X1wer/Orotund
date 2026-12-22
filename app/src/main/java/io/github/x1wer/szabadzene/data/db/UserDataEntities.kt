@@ -52,11 +52,16 @@ data class FavoriteEntity(
     @ColumnInfo(name = "added_at") val addedAt: Long,
 )
 
-/** A várólista mentett elemei, lejátszási (alap) sorrendben. */
+/**
+ * A várólista mentett elemei, lejátszási (alap) sorrendben. A [queued] elemeket „betették” (közös sor,
+ * parti mód), az [addedBy] a betevő neve (4-es sémaverziótól).
+ */
 @Entity(tableName = "queue_items")
 data class QueueItemEntity(
     @PrimaryKey val position: Int,
     @ColumnInfo(name = "track_id") val trackId: Long,
+    @ColumnInfo(name = "queued", defaultValue = "0") val queued: Boolean = false,
+    @ColumnInfo(name = "added_by") val addedBy: String? = null,
 )
 
 /** A lejátszás mentett állapota; mindig egyetlen sor (id = 0). */
