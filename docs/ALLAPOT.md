@@ -636,7 +636,7 @@ A kiolvasott adatok (CSV, .m3u8) személyesek, a projekten kívül maradnak.
 
 ---
 
-## 13. rész – közös sor (Spotify-szerű) és parti mód · KÉSZ, KIADATLAN (2026-12-22) · 1.9.0
+## 13. rész – közös sor (Spotify-szerű), parti mód, vendégek Bluetooth-on · KÉSZ (2026-12-22) · 1.9.0
 
 - A felhasználó kérése: ha többen vannak, a Spotifyhoz hasonlóan lehessen egymás után számokat betenni, és ezek
   a hozzáadás sorrendjében szóljanak. Az 1. szint (közös sor) és a 2. szint (parti mód egy telefonon) készült el.
@@ -692,5 +692,10 @@ A kiolvasott adatok (CSV, .m3u8) személyesek, a projekten kívül maradnak.
     - a vendég küldőablaka (névmező, eszközlista, keresés gomb).
   - Valódi Bluetooth-kapcsolatot két telefonon még NEM próbáltunk: ezt a felhasználó teszteli.
     Próba-APK: `dist/SzabadZene-1.9.0-debug.apk` (SHA-256 `a99baad8…e53391b`).
-- Verzió 1.9.0 (versionCode 15). Nincs kiadva, nincs feltöltve.
+- Verzió 1.9.0 (versionCode 15). **Kiadva 2026-12-22** a felhasználó kérésére („Githubra feltöltöd kérlek új
+  verzióként?”): `v1.9.0` címke, GitHub-kiadás `Orotund-1.9.0.apk` + `SHA256SUMS.txt` (APK SHA-256
+  `6870826042038c6ddca8b5cca1dfa90850f9be656c956cceee508d293f4cae67`, az Orotund kulcsával). A fájlokat ezúttal
+  Claude csatolta a beépített böngészőben, és tette közzé. Az aláírt (R8) változatot emulátoron nem próbáltuk ki,
+  mert a gépen más munkamenetek emulátorai futottak; a két telefonos Bluetooth-próba is a felhasználónál van még
+  hátra. A RepoShelf-katalógushoz nem kell nyúlni (csomagnév és aláíró változatlan).
 
