@@ -141,6 +141,12 @@ io.github.x1wer.szabadzene
   (`ui/party/PartyUi.kt`). Bekapcsolva a számra koppintás betevés; vendégzárnál a menük csak a
   `PARTY_LOCK_ALLOWED_ACTIONS` pontjait mutatják, a Lejátszás/Keverés tiltott, a Beállítások helyén a hosszú
   nyomással feloldható panel van.
+- Vendégek Bluetooth-on (parti mód, 3. szint): `party/PartyProtocol.kt` (tiszta Kotlin, bármilyen bájtfolyamon:
+  ajánlat → döntés → adatok + SHA-256 → eredmény), `BluetoothPartyHost` (a `PlaybackService`-ben fut, ha a parti
+  mód és a „Számok fogadása Bluetooth-on” be van kapcsolva; insecure RFCOMM, UUID `6f1c2a3e-…`), `BluetoothPartySender`
+  és `ui/party/GuestSendUi.kt` (vendég). A kapott fájl a `cacheDir/party-guests`-be kerül, az elem `mediaId`-je
+  `guest:<fájlnév>`, a mentett várólistába nem kerül be (`QueueLogic.withoutTransient`), és a várólistáról lekerülve
+  törlődik. Teszthez Bluetooth nélkül: `PlaybackService.serveGuestForTest(input, output)`.
 - A zenetár fejléce `exitUntilCollapsedScrollBehavior`-ral tűnik el; a `nestedScroll` csak akkor kapcsolódik,
   amikor a fejléc látszik (keresésben és kijelölésben nem), különben a rejtett fejléc elnyelné a görgetést.
 - Műszeres tesztben a listákon középen húzz (a lista alja a navigációs sáv mögé fut), és számíts rá, hogy a

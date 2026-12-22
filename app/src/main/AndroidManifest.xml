@@ -25,6 +25,25 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Parti mód, vendégek Bluetooth-on: a vendég Zengője átküld egy számot a házigazdának (RFCOMM, internet
+         nélkül). Android 12-től: kapcsolódás, keresés (helyadat nélkül) és láthatóvá tétel; korábban a régi
+         Bluetooth-engedélyek. Android 12 alatt nem keresünk (az helyengedélyt kérne): ott párosítani kell. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+
     <!-- A Media3 hálózattípus-figyeléshez kérné; helyi fájlok lejátszásához nem kell. -->
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"

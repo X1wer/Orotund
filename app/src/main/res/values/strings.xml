@@ -551,4 +551,36 @@ To only take it off a playlist, use “Remove from this playlist” instead.</st
     <string name="settings_party_lock">Guest lock</string>
     <string name="settings_party_lock_desc">Guests can only add songs. Replacing the queue, removing songs, editing files and lists, and Settings are locked. To unlock, touch and hold the button in Settings.</string>
     <string name="settings_party_clear_names">Forget saved names</string>
+    <!-- Parti mód: vendégek Bluetooth-on (1.9.0) -->
+    <string name="action_send_bluetooth">Send to party host (Bluetooth)</string>
+    <string name="bt_send_title">Send to the party</string>
+    <string name="bt_unavailable">This phone has no Bluetooth.</string>
+    <string name="bt_permission_needed">Zengő needs permission to connect to nearby devices.</string>
+    <string name="bt_grant_permission">Allow</string>
+    <string name="bt_disabled">Bluetooth is off.</string>
+    <string name="bt_turn_on">Turn on Bluetooth</string>
+    <string name="bt_your_name">Your name</string>
+    <string name="bt_pick_host">Host\'s phone</string>
+    <string name="bt_no_devices">No devices yet. Pair the host\'s phone or search for it.</string>
+    <string name="bt_last_host">Last used</string>
+    <string name="bt_nearby">Nearby</string>
+    <string name="bt_search">Search</string>
+    <string name="bt_host_hint">On the host\'s phone, Zengő must be open or playing, with Settings → Party mode → Receive songs over Bluetooth turned on. If the phone doesn\'t show up when you search, the host can make it visible there.</string>
+    <string name="bt_sending">%1$d/%2$d: %3$s</string>
+    <string name="bt_sending_hint">Sending over Bluetooth can take up to a minute per song. Keep the phones close.</string>
+    <string name="bt_result_queued">%1$s: added to the queue on %2$s.</string>
+    <plurals name="bt_result_queued_ahead">
+        <item quantity="one">%1$s: added to the queue on %2$s, with %3$d added song before it.</item>
+        <item quantity="other">%1$s: added to the queue on %2$s, with %3$d added songs before it.</item>
+    </plurals>
+    <string name="bt_result_party_off">%1$s: %2$s isn\'t receiving songs (party mode or Bluetooth receiving is off).</string>
+    <string name="bt_result_too_large">%1$s: the file is too large (max 80 MB).</string>
+    <string name="bt_result_busy">%1$s: %2$s is busy, try again a bit later.</string>
+    <string name="bt_result_version">%1$s: the host has a different version of Zengő. Update both apps.</string>
+    <string name="bt_result_failed">%1$s: sending failed, try again.</string>
+    <string name="bt_result_no_connection">%1$s: couldn\'t connect to the host. Check that Bluetooth receiving is on there and that the phones are close.</string>
+    <string name="settings_party_bluetooth">Receive songs over Bluetooth</string>
+    <string name="settings_party_bluetooth_desc">Guests can send songs from their own phone with Zengő. Each song is kept only while it\'s in the queue. Works while Zengő is open or playing.</string>
+    <string name="settings_party_discoverable">Make this phone visible</string>
+    <string name="settings_party_discoverable_desc">For 5 minutes, so guests can find it by searching (not needed for paired phones).</string>
 </resources>

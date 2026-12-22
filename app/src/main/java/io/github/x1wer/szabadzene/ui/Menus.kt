@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -29,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -51,6 +53,8 @@ import io.github.x1wer.szabadzene.data.settings.PartySettings
 import io.github.x1wer.szabadzene.data.settings.PlaybackPrefs
 import io.github.x1wer.szabadzene.ui.party.PARTY_LOCK_ALLOWED_ACTIONS
 import io.github.x1wer.szabadzene.ui.party.PartyNameDialog
+import io.github.x1wer.szabadzene.ui.party.GuestSendDialog
+import io.github.x1wer.szabadzene.party.PartyBluetooth
 import io.github.x1wer.szabadzene.data.settings.SkipSettings
 import io.github.x1wer.szabadzene.playback.RepeatSetting
 import io.github.x1wer.szabadzene.ui.player.PlayCountDialog
@@ -123,6 +127,9 @@ class MenuState {
     /** A telefonról törlendő fájlok (egy vagy több kijelölt szám). */
     var deleteFiles by mutableStateOf<List<Track>?>(null)
     var editLyrics by mutableStateOf<Track?>(null)
+
+    /** Parti mód vendégként: ezeket a számokat küldjük Bluetooth-on a házigazdának. */
+    var sendBluetooth by mutableStateOf<List<Track>?>(null)
     var sleepTimerOpen by mutableStateOf(false)
 
     // A lejátszó ablakai és a lejátszásszám szerkesztése.
@@ -251,6 +258,9 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
         }
     }
 
+    val hasBluetooth = remember { PartyBluetooth.adapter(context) != null }
+    val sendLabel = stringResource(R.string.action_send_bluetooth)
+
     /** Vendégzár alatt csak a betevés marad a menükben. */
     fun List<TrackAction>.lockFiltered(): List<TrackAction> =
         if (party.locked) filter { it.tag in PARTY_LOCK_ALLOWED_ACTIONS } else this
@@ -267,6 +277,11 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
                 add(TrackAction(stringResource(R.string.action_add_to_queue), Icons.Rounded.AddToQueue, "action_add_to_queue") {
                     menu.requestQueue(listOf(track))
                 })
+                if (hasBluetooth) {
+                    add(TrackAction(sendLabel, Icons.Rounded.Bluetooth, "action_send_bluetooth") {
+                        menu.sendBluetooth = listOf(track)
+                    })
+                }
             }
             if (trackContext is TrackMenuContext.Queue) {
                 add(TrackAction(stringResource(R.string.action_remove_from_queue), Icons.Rounded.RemoveFromQueue, "action_remove_from_queue") {
@@ -347,6 +362,11 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
             add(TrackAction(stringResource(R.string.action_add_to_queue), Icons.Rounded.AddToQueue, "action_add_to_queue") {
                 menu.requestQueue(tracks)
             })
+            if (hasBluetooth) {
+                add(TrackAction(sendLabel, Icons.Rounded.Bluetooth, "action_send_bluetooth") {
+                    menu.sendBluetooth = tracks
+                })
+            }
             add(TrackAction(stringResource(R.string.action_add_to_playlist), Icons.AutoMirrored.Rounded.PlaylistAdd, "action_add_to_playlist") {
                 menu.addToPlaylist = tracks
             })
@@ -419,6 +439,10 @@ fun MenuHost(menu: MenuState, snackbar: SnackbarHostState) {
             },
             onDismiss = { menu.newPlaylistFor = null },
         )
+    }
+
+    menu.sendBluetooth?.let { tracks ->
+        GuestSendDialog(tracks = tracks, party = party, onDismiss = { menu.sendBluetooth = null })
     }
 
     menu.infoTrack?.let { info ->

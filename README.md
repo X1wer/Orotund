@@ -47,6 +47,9 @@ Két dologra külön figyel:
   indítja); választható, hogy betevéskor kérje-e a nevet (a várólistán látszik, ki mit tett be), igazságos
   körforgás a betevők között, és **vendégzár** (a vendégek csak számot tehetnek be; feloldás a Beállításokban
   hosszú nyomással).
+- **Vendégek Bluetooth-on:** a vendég a saját telefonjáról, a Zengő számmenüjéből („Küldés a parti
+  házigazdának”) átküldhet egy számot a házigazdának; az a lejátszás idejére kerül át, a vendég nevével áll be a
+  sorba, és lekerülése után törlődik. Internet nem kell hozzá (Bluetooth RFCOMM); a fájl legfeljebb 80 MB.
 - Háttérlejátszás, értesítési és zárolási képernyős vezérlés, fejhallgató/Bluetooth gombok, hangfókusz-kezelés.
 - A várólista, az aktuális szám, a pozíció, az ismétlés és a véletlen mód újraindítás után visszaáll
   (a zene magától nem indul el).

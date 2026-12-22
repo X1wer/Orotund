@@ -158,6 +158,35 @@ class QueueLogicTest {
     }
 
     @Test
+    fun guestTracksAreLeftOutOfTheSavedQueue() {
+        // 0: lista, 1: vendégszám (ideiglenes), 2: betett, 3: lista; a vendégszám szól.
+        val saved = QueueLogic.withoutTransient(
+            ids = listOf(10, null, 12, 13),
+            marks = listOf(null, m("Vendég"), m("Kati"), null),
+            currentIndex = 1, positionMs = 5_000, repeatMode = 0,
+            shuffleEnabled = false, order = listOf(0, 1, 2, 3),
+        )
+        assertEquals(listOf(10L, 12L, 13L), saved.trackIds)
+        assertEquals(listOf(null, m("Kati"), null), saved.marks)
+        // A következő menthető szám (12) lesz az aktuális, az elejéről.
+        assertEquals(1, saved.currentIndex)
+        assertEquals(0L, saved.positionMs)
+        assertEquals(listOf(0, 1, 2), saved.shuffleOrder)
+    }
+
+    @Test
+    fun savedQueueKeepsPositionWhenCurrentIsSaveable() {
+        val saved = QueueLogic.withoutTransient(
+            ids = listOf(null, 20, 21), marks = listOf(m("V"), null, null),
+            currentIndex = 2, positionMs = 7_000, repeatMode = 2,
+            shuffleEnabled = true, order = listOf(2, 0, 1),
+        )
+        assertEquals(1, saved.currentIndex)
+        assertEquals(7_000L, saved.positionMs)
+        assertEquals(listOf(1, 0), saved.shuffleOrder)
+    }
+
+    @Test
     fun restoreKeepsMarksOfAvailableTracks() {
         val s = SavedQueue(
             trackIds = listOf(1, 2, 3), currentIndex = 0, positionMs = 0, repeatMode = 0,

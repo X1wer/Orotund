@@ -1,5 +1,18 @@
 package io.github.x1wer.szabadzene.ui.party
 
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import io.github.x1wer.szabadzene.party.PartyBluetooth
+import io.github.x1wer.szabadzene.ui.LocalAppContainer
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -162,3 +175,70 @@ fun PartyLockedPanel(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * A házigazda Bluetooth-beállításai a parti módban: vendégek fogadása (a kapcsolódási engedély kérésével) és
+ * a telefon láthatóvá tétele 5 percre, hogy a vendégek kereséssel is megtalálják.
+ */
+@Composable
+fun PartyBluetoothHostSettings(party: PartySettings) {
+    val context = LocalContext.current
+    val container = LocalAppContainer.current ?: return
+    val scope = rememberCoroutineScope()
+    val adapter = remember { PartyBluetooth.adapter(context) }
+    if (adapter == null) return
+    val askConnect = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) scope.launch { container.settings.setPartyBluetoothGuests(true) }
+    }
+    val enableBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    val discoverable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    fun requestDiscoverable() {
+        runCatching {
+            discoverable.launch(
+                Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                    .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, DISCOVERABLE_SECONDS),
+            )
+        }
+    }
+    val askAdvertise = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) requestDiscoverable()
+    }
+
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_party_bluetooth)) },
+        supportingContent = { Text(stringResource(R.string.settings_party_bluetooth_desc)) },
+        trailingContent = { Switch(checked = party.bluetoothGuests, onCheckedChange = null) },
+        modifier = Modifier
+            .testTag("setting_party_bluetooth")
+            .heightIn(min = 64.dp)
+            .clickable(role = Role.Switch) {
+                when {
+                    party.bluetoothGuests -> scope.launch { container.settings.setPartyBluetoothGuests(false) }
+                    !PartyBluetooth.granted(context, PartyBluetooth.connectPermissions) ->
+                        askConnect.launch(PartyBluetooth.connectPermissions)
+                    else -> {
+                        scope.launch { container.settings.setPartyBluetoothGuests(true) }
+                        if (!adapter.isEnabled) runCatching { enableBluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }
+                    }
+                }
+            },
+    )
+    if (party.bluetoothGuests) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_party_discoverable)) },
+            supportingContent = { Text(stringResource(R.string.settings_party_discoverable_desc)) },
+            modifier = Modifier
+                .testTag("setting_party_discoverable")
+                .heightIn(min = 64.dp)
+                .clickable(role = Role.Button) {
+                    if (PartyBluetooth.granted(context, PartyBluetooth.advertisePermissions)) {
+                        requestDiscoverable()
+                    } else {
+                        askAdvertise.launch(PartyBluetooth.advertisePermissions)
+                    }
+                },
+        )
+    }
+}
+
+private const val DISCOVERABLE_SECONDS = 300

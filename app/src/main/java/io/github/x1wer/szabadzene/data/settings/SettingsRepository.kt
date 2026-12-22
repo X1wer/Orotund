@@ -175,7 +175,9 @@ data class HeadsetSettings(
  * Parti mód (közös sor egy telefonon): bekapcsolva a számra koppintás a közös sorba teszi a számot.
  * [askName]: betevéskor megkérdezi, ki teszi be; [fair]: igazságos körforgás a betevők között;
  * [guestLock]: a vendégek csak számot tehetnek be (lejátszás cseréje, fájl- és listaműveletek, beállítások
- * zárolva). [recentNames]: a legutóbbi betevők nevei (a legfrissebb elöl).
+ * zárolva). [recentNames]: a legutóbbi betevők nevei (a legfrissebb elöl). [bluetoothGuests]: a házigazda
+ * Bluetooth-on fogadja a vendégek Zengőjéből küldött számokat. [lastHostAddress]: vendégként a legutóbb
+ * választott házigazda Bluetooth-címe.
  */
 data class PartySettings(
     val enabled: Boolean = false,
@@ -183,6 +185,8 @@ data class PartySettings(
     val fair: Boolean = true,
     val guestLock: Boolean = false,
     val recentNames: List<String> = emptyList(),
+    val bluetoothGuests: Boolean = false,
+    val lastHostAddress: String? = null,
 ) {
     val locked: Boolean get() = enabled && guestLock
 
@@ -290,6 +294,8 @@ class SettingsRepository(context: Context) {
                 fair = prefs[KEY_PARTY_FAIR] ?: true,
                 guestLock = prefs[KEY_PARTY_LOCK] ?: false,
                 recentNames = PartySettings.decodeNames(prefs[KEY_PARTY_NAMES]),
+                bluetoothGuests = prefs[KEY_PARTY_BLUETOOTH] ?: false,
+                lastHostAddress = prefs[KEY_PARTY_LAST_HOST],
             )
         }
         .distinctUntilChanged()
@@ -312,6 +318,10 @@ class SettingsRepository(context: Context) {
     }
 
     suspend fun clearPartyNames() = dataStore.edit { it.remove(KEY_PARTY_NAMES) }
+
+    suspend fun setPartyBluetoothGuests(enabled: Boolean) = dataStore.edit { it[KEY_PARTY_BLUETOOTH] = enabled }
+
+    suspend fun setPartyLastHost(address: String) = dataStore.edit { it[KEY_PARTY_LAST_HOST] = address }
 
     val headset: Flow<HeadsetSettings> = dataStore.data
         .map { prefs ->
@@ -503,5 +513,7 @@ class SettingsRepository(context: Context) {
         val KEY_PARTY_FAIR = booleanPreferencesKey("party_fair")
         val KEY_PARTY_LOCK = booleanPreferencesKey("party_guest_lock")
         val KEY_PARTY_NAMES = stringPreferencesKey("party_recent_names")
+        val KEY_PARTY_BLUETOOTH = booleanPreferencesKey("party_bluetooth_guests")
+        val KEY_PARTY_LAST_HOST = stringPreferencesKey("party_last_host")
     }
 }

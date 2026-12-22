@@ -664,5 +664,25 @@ A kiolvasott adatok (CSV, .m3u8) személyesek, a projekten kívül maradnak.
   - Kézzel az emulátoron: a parti mód beállításai és a névkérő ablak, két névvel betevés. A várólista
     képernyőjét kézzel nem néztük meg, mert közben egy másik munkamenet használta ugyanazt az emulátort. A
     jelölés eljutását a felületig a `SharedQueueTest` ellenőrzi.
+- **3. szint, vendégek Bluetooth-on** (a felhasználó kérése: „Próbáljuk meg a bluetoothos küldési megoldást is
+  implementálni, majd letesztelem”): a vendég a saját Zengőjéből (számmenü vagy gyűjteménymenü → „Küldés a parti
+  házigazdának”) átküld egy számot; a házigazda a lejátszás idejére elmenti, és a vendég nevével a közös sorba teszi.
+  - Protokoll: `party/PartyProtocol` (ajánlat, döntés, adatok, SHA-256, eredmény; MIME-fehérlista, 80 MB-os korlát).
+  - Házigazda: `BluetoothPartyHost` a `PlaybackService`-ben, ha a parti mód és a Beállítások → Parti mód →
+    „Számok fogadása Bluetooth-on” be van kapcsolva; legfeljebb 3 vendég egyszerre, 1 GB gyorsítótár. A
+    „Telefon láthatóvá tétele” 5 percre láthatóvá teszi a telefont.
+  - Vendég: `GuestSendDialog`. A név és a legutóbbi házigazda megjegyződik. Választani a párosított eszközök
+    közül vagy kereséssel lehet; a keresés Android 12-től működik, helyengedély nélkül. Az ablak a
+    haladást és az eredményt is mutatja („bekerült a sorba, előtte N betett szám van”, „nem fogad” stb.).
+  - A vendégszámok nem kerülnek a mentett várólistába (`QueueLogic.withoutTransient`), és a várólistáról
+    lekerülve, illetve a szolgáltatás újraindulásakor törlődnek.
+  - Új engedélyek: `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`), `BLUETOOTH_ADVERTISE`; Android 11-ig
+    `BLUETOOTH` és `BLUETOOTH_ADMIN`. INTERNET-engedély továbbra sincs.
+  - Tesztek:
+    - JVM 183/183 (új: `PartyProtocolTest` 6, `QueueLogicTest` +2);
+    - lint 0 hiba;
+    - `GuestTransferTest`: a valódi szolgáltatáson át, Bluetooth helyett memóriabeli bájtfolyamon. Ellenőrzi az
+      elutasítást kikapcsolt fogadásnál, a sorba kerülést a névvel, a lejátszást és a fájl törlését.
+  - Valódi Bluetooth-kapcsolatot két telefonon még NEM próbáltunk: ezt a felhasználó teszteli.
 - Verzió 1.9.0 (versionCode 15). Nincs kiadva, nincs feltöltve.
 

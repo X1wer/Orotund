@@ -94,6 +94,45 @@ object QueueLogic {
         return RestoredQueue(items, startIndex, position, newOrder, marks)
     }
 
+    /**
+     * Mentéshez: a várólista a nem menthető (null azonosítójú, pl. vendégtől kapott, ideiglenes) elemek nélkül.
+     * Az aktuális elem, ha ideiglenes volt, a lejátszási sorrendben következő menthető elemre kerül (az
+     * elejéről), és a kevert sorrend az új indexekre számolódik át.
+     */
+    fun withoutTransient(
+        ids: List<Long?>,
+        marks: List<QueueMark?>,
+        currentIndex: Int,
+        positionMs: Long,
+        repeatMode: Int,
+        shuffleEnabled: Boolean,
+        order: List<Int>,
+    ): SavedQueue {
+        val kept = ids.indices.filter { ids[it] != null }
+        val newIndex = HashMap<Int, Int>(kept.size)
+        kept.forEachIndexed { new, old -> newIndex[old] = new }
+        val playOrder = if (shuffleEnabled && order.size == ids.size) order else ids.indices.toList()
+        val (current, position) = when {
+            newIndex.containsKey(currentIndex) -> newIndex.getValue(currentIndex) to positionMs
+            kept.isEmpty() -> 0 to 0L
+            else -> {
+                val at = playOrder.indexOf(currentIndex)
+                val next = playOrder.drop(at + 1).firstOrNull { newIndex.containsKey(it) }
+                    ?: playOrder.first { newIndex.containsKey(it) }
+                newIndex.getValue(next) to 0L
+            }
+        }
+        return SavedQueue(
+            trackIds = kept.map { ids[it]!! },
+            currentIndex = current,
+            positionMs = position,
+            repeatMode = repeatMode,
+            shuffleEnabled = shuffleEnabled,
+            shuffleOrder = order.mapNotNull { newIndex[it] },
+            marks = kept.map { marks.getOrNull(it) },
+        )
+    }
+
     /** Az első pozíció a lejátszási sorrendben ([order]) a most szóló elem után. */
     fun afterCurrent(order: List<Int>, currentIndex: Int): Int {
         val at = order.indexOf(currentIndex)

@@ -1,5 +1,9 @@
 package io.github.x1wer.szabadzene.playback
 
+import io.github.x1wer.szabadzene.data.settings.PartySettings
+import io.github.x1wer.szabadzene.party.BluetoothPartyHost
+import io.github.x1wer.szabadzene.party.GuestOffer
+import io.github.x1wer.szabadzene.party.PartyGuestFiles
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.AudioDeviceCallback
@@ -14,6 +18,7 @@ import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -89,6 +94,11 @@ class PlaybackService : MediaSessionService() {
 
     private lateinit var effects: AudioEffectsController
 
+    /** Parti mód: a vendégektől Bluetooth-on kapott számok (lásd [BluetoothPartyHost]). */
+    private var party = PartySettings()
+    private lateinit var guestFiles: PartyGuestFiles
+    private lateinit var guestHost: BluetoothPartyHost
+
     /** Ébresztés a Zengőben (egy ébresztőalkalmazás indítja, lásd [AlarmPlayback]). */
     private lateinit var alarm: AlarmPlayback
     private val sleepTimer = SleepTimer(clock = SystemClock::elapsedRealtime)
@@ -158,6 +168,22 @@ class PlaybackService : MediaSessionService() {
                 applyModes()
             }
         }
+        // Vendégek Bluetooth-on: a korábbi futásból maradt ideiglenes fájlok törlése, majd a szerver a
+        // beállítás szerint.
+        guestFiles = PartyGuestFiles(this).also { it.clearAll() }
+        guestHost = BluetoothPartyHost(
+            context = this,
+            scope = scope,
+            files = guestFiles,
+            accepting = { party.enabled && party.bluetoothGuests },
+            onReceived = { file, offer -> queueGuestFile(file, offer) },
+        )
+        scope.launch {
+            container.settings.party.collect { settings ->
+                party = settings
+                updateGuestHost()
+            }
+        }
         audioManager = getSystemService(AudioManager::class.java)?.also {
             it.registerAudioDeviceCallback(deviceCallback, Handler(Looper.getMainLooper()))
         }
@@ -184,6 +210,7 @@ class PlaybackService : MediaSessionService() {
         current = null
         sleepJob?.cancel()
         playCountJob?.cancel()
+        guestHost.stop()
         effects.release()
         PlayerWidget.markStopped(applicationContext)
         audioManager?.unregisterAudioDeviceCallback(deviceCallback)
@@ -333,15 +360,25 @@ class PlaybackService : MediaSessionService() {
         val known = container.library.tracksByIds(ids.distinct())
         val tracks = ids.mapNotNull { known[it] }
         if (tracks.isEmpty()) return
+        insertQueued(tracks.map { it.toMediaItem() }, addedBy, playNext, fair, start)
+    }
+
+    /**
+     * Elemek betevése a közös sorba (lásd [queueTracks]); a vendégtől kapott számok is ezen mennek át.
+     * Visszaadja, hány betett szám szól az első beszúrt elem előtt (a most szóló után).
+     */
+    private fun insertQueued(items: List<MediaItem>, addedBy: String?, playNext: Boolean, fair: Boolean, start: Boolean): Int {
+        if (items.isEmpty()) return 0
         val mark = QueueMark(addedBy?.trim()?.takeIf { it.isNotEmpty() })
+        var ahead = 0
         if (player.mediaItemCount == 0) {
-            player.setMediaItems(tracks.map { it.toMediaItem().withQueueMark(mark) })
+            player.setMediaItems(items.map { it.withQueueMark(mark) })
             player.prepare()
             if (start) player.play()
         } else {
             val endedBefore = player.playbackState == Player.STATE_ENDED
             var firstInserted = -1
-            tracks.forEachIndexed { k, track ->
+            items.forEachIndexed { k, source ->
                 val count = player.mediaItemCount
                 val shuffle = player.shuffleModeEnabled
                 val order = if (shuffle) currentShuffleSequence() else (0 until count).toList()
@@ -352,7 +389,8 @@ class PlaybackService : MediaSessionService() {
                     val marks = (0 until count).map { player.getMediaItemAt(it).queueMark() }
                     QueueLogic.userQueuePosition(order, current, marks, mark.addedBy, fair)
                 }.coerceIn(0, order.size)
-                val item = track.toMediaItem().withQueueMark(mark)
+                if (k == 0) ahead = (position - QueueLogic.afterCurrent(order, current)).coerceAtLeast(0)
+                val item = source.withQueueMark(mark)
                 if (shuffle) {
                     player.addMediaItem(count, item)
                     applyShuffleSequence(order.toMutableList().apply { add(position, count) })
@@ -370,6 +408,41 @@ class PlaybackService : MediaSessionService() {
         }
         scheduleSave()
         updateWidget()
+        return ahead
+    }
+
+    // --- Vendégek Bluetooth-on (parti mód, 3. szint) ---
+
+    /** Egy vendégtől kapott szám a közös sorba, a vendég nevével (a fő szálon hívva). */
+    private fun queueGuestFile(file: java.io.File, offer: GuestOffer): Int {
+        val item = MediaItem.Builder()
+            .setMediaId(PartyGuestFiles.MEDIA_ID_PREFIX + file.name)
+            .setUri(android.net.Uri.fromFile(file))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(offer.title)
+                    .setArtist(offer.artist)
+                    .setDurationMs(offer.durationMs.takeIf { it > 0 })
+                    .setIsPlayable(true)
+                    .setIsBrowsable(false)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                    .build(),
+            )
+            .build()
+        return insertQueued(listOf(item), offer.guestName, playNext = false, fair = party.fair, start = true)
+    }
+
+    /** A várólistáról már lekerült vendégszámok fájljainak törlése. */
+    private fun cleanupGuestFiles() {
+        if (!::guestFiles.isInitialized) return
+        val keep = (0 until player.mediaItemCount).mapNotNullTo(HashSet()) {
+            PartyGuestFiles.fileNameOf(player.getMediaItemAt(it).mediaId)
+        }
+        guestFiles.cleanup(keep)
+    }
+
+    private fun updateGuestHost() {
+        if (party.enabled && party.bluetoothGuests) guestHost.start() else guestHost.stop()
     }
 
     // --- Widget ---
@@ -433,22 +506,17 @@ class PlaybackService : MediaSessionService() {
 
     // --- Mentés és visszaállítás ---
 
+    /** A menthető várólista: a vendégektől kapott (ideiglenes) számok nélkül. */
     private fun snapshot(): SavedQueue {
-        val ids = ArrayList<Long>(player.mediaItemCount)
-        val marks = ArrayList<QueueMark?>(player.mediaItemCount)
-        for (index in 0 until player.mediaItemCount) {
-            val item = player.getMediaItemAt(index)
-            ids += item.mediaId.toLongOrNull() ?: continue
-            marks += item.queueMark()
-        }
-        return SavedQueue(
-            trackIds = ids,
+        val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+        return QueueLogic.withoutTransient(
+            ids = items.map { it.mediaId.toLongOrNull() },
+            marks = items.map { it.queueMark() },
             currentIndex = player.currentMediaItemIndex,
             positionMs = player.currentPosition,
             repeatMode = player.repeatMode,
             shuffleEnabled = player.shuffleModeEnabled,
-            shuffleOrder = currentShuffleSequence(),
-            marks = marks,
+            order = currentShuffleSequence(),
         )
     }
 
@@ -592,6 +660,7 @@ class PlaybackService : MediaSessionService() {
             ) {
                 scheduleSave()
             }
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) cleanupGuestFiles()
             if (events.containsAny(
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_PLAY_WHEN_READY_CHANGED,
@@ -872,6 +941,14 @@ class PlaybackService : MediaSessionService() {
          * A widget gombja (fő szálon hívva). Igaz, ha a futó lejátszó kezelte; hamis, ha a szolgáltatás nem fut.
          * Ugyanazt a munkamenet-lejátszót használja, mint az értesítés és a felület.
          */
+        /**
+         * Teszthez: egy vendégkapcsolat kiszolgálása tetszőleges bájtfolyamon, Bluetooth nélkül (nem a fő
+         * szálon hívandó). Null, ha a szolgáltatás nem fut.
+         */
+        @androidx.annotation.VisibleForTesting
+        fun serveGuestForTest(input: java.io.InputStream, output: java.io.OutputStream): Int? =
+            current?.get()?.guestHost?.serveConnection(input, output, "Teszt")
+
         fun handleWidgetKey(keyCode: Int): Boolean {
             val service = current?.get() ?: return false
             val sessionPlayer = service.session?.player ?: return false

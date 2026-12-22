@@ -547,4 +547,36 @@ Ha csak egy listából vennéd ki, az „Eltávolítás ebből a listából” p
     <string name="settings_party_lock">Vendégzár</string>
     <string name="settings_party_lock_desc">A vendégek csak számot tehetnek be. A lista lecserélése, a számok törlése, a fájlok és listák szerkesztése és a Beállítások zárolva vannak. A feloldáshoz a Beállításokban nyomd hosszan a gombot.</string>
     <string name="settings_party_clear_names">Mentett nevek törlése</string>
+    <!-- Parti mód: vendégek Bluetooth-on (1.9.0) -->
+    <string name="action_send_bluetooth">Küldés a parti házigazdának (Bluetooth)</string>
+    <string name="bt_send_title">Küldés a partira</string>
+    <string name="bt_unavailable">Ezen a telefonon nincs Bluetooth.</string>
+    <string name="bt_permission_needed">A Zengőnek engedély kell a közeli eszközökhöz való kapcsolódáshoz.</string>
+    <string name="bt_grant_permission">Engedélyezés</string>
+    <string name="bt_disabled">A Bluetooth ki van kapcsolva.</string>
+    <string name="bt_turn_on">Bluetooth bekapcsolása</string>
+    <string name="bt_your_name">A neved</string>
+    <string name="bt_pick_host">A házigazda telefonja</string>
+    <string name="bt_no_devices">Még nincs eszköz. Párosítsd a házigazda telefonját, vagy keresd meg.</string>
+    <string name="bt_last_host">Legutóbb ide küldtél</string>
+    <string name="bt_nearby">A közelben</string>
+    <string name="bt_search">Keresés</string>
+    <string name="bt_host_hint">A házigazda telefonján legyen megnyitva a Zengő, vagy szóljon rajta zene, és legyen bekapcsolva: Beállítások → Parti mód → Számok fogadása Bluetooth-on. Ha kereséskor nem jelenik meg, a házigazda ugyanott láthatóvá teheti a telefonját.</string>
+    <string name="bt_sending">%1$d/%2$d: %3$s</string>
+    <string name="bt_sending_hint">A Bluetooth-os küldés számonként akár egy percig is tarthat. Tartsátok közel a telefonokat.</string>
+    <string name="bt_result_queued">%1$s: bekerült a sorba (%2$s).</string>
+    <plurals name="bt_result_queued_ahead">
+        <item quantity="one">%1$s: bekerült a sorba (%2$s), előtte %3$d betett szám van.</item>
+        <item quantity="other">%1$s: bekerült a sorba (%2$s), előtte %3$d betett szám van.</item>
+    </plurals>
+    <string name="bt_result_party_off">%1$s: %2$s most nem fogad számokat (ki van kapcsolva a parti mód vagy a Bluetooth-os fogadás).</string>
+    <string name="bt_result_too_large">%1$s: a fájl túl nagy (legfeljebb 80 MB).</string>
+    <string name="bt_result_busy">%1$s: %2$s most foglalt, próbáld újra kicsit később.</string>
+    <string name="bt_result_version">%1$s: a házigazdánál más verziójú Zengő van. Frissítsétek mindkettőt.</string>
+    <string name="bt_result_failed">%1$s: a küldés nem sikerült, próbáld újra.</string>
+    <string name="bt_result_no_connection">%1$s: nem sikerült kapcsolódni a házigazdához. Nézd meg, be van-e nála kapcsolva a Bluetooth-os fogadás, és közel vagytok-e egymáshoz.</string>
+    <string name="settings_party_bluetooth">Számok fogadása Bluetooth-on</string>
+    <string name="settings_party_bluetooth_desc">A vendégek a saját telefonjukról, a Zengőből küldhetnek számot. A szám csak addig marad itt, amíg a várólistán van. Akkor működik, ha a Zengő meg van nyitva, vagy szól a zene.</string>
+    <string name="settings_party_discoverable">Telefon láthatóvá tétele</string>
+    <string name="settings_party_discoverable_desc">5 percre, hogy a vendégek kereséssel megtalálják (párosított telefonoknál nem kell).</string>
 </resources>

@@ -54,6 +54,7 @@ import io.github.x1wer.szabadzene.data.settings.HeadsetSettings
 import io.github.x1wer.szabadzene.data.settings.LibraryFilter
 import io.github.x1wer.szabadzene.data.settings.LibraryLayout
 import io.github.x1wer.szabadzene.data.settings.PartySettings
+import io.github.x1wer.szabadzene.ui.party.PartyBluetoothHostSettings
 import io.github.x1wer.szabadzene.ui.party.PartyLockedPanel
 import io.github.x1wer.szabadzene.data.settings.PlayButtonMode
 import io.github.x1wer.szabadzene.ui.library.LibraryTabsDialog
@@ -240,6 +241,7 @@ fun SettingsScreen(
                     checked = party.guestLock,
                     tag = "setting_party_lock",
                 ) { enabled -> scope.launch { settings.setPartyLock(enabled) } }
+                PartyBluetoothHostSettings(party)
                 if (party.recentNames.isNotEmpty()) {
                     ClickableSetting(
                         title = stringResource(R.string.settings_party_clear_names),
