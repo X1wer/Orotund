@@ -683,6 +683,14 @@ A kiolvasott adatok (CSV, .m3u8) személyesek, a projekten kívül maradnak.
     - lint 0 hiba;
     - `GuestTransferTest`: a valódi szolgáltatáson át, Bluetooth helyett memóriabeli bájtfolyamon. Ellenőrzi az
       elutasítást kikapcsolt fogadásnál, a sorba kerülést a névvel, a lejátszást és a fájl törlését.
+  - Műszeres tesztek: 58/58 egy saját, csak olvasható `Medium_Phone_API_37.0` emulátoron (`-port 5568`), mert a
+    gépen közben más munkamenetek emulátorai is futottak.
+  - Kézzel az emulátoron:
+    - a „Számok fogadása Bluetooth-on” bekapcsolása az engedélykéréssel;
+    - a „Telefon láthatóvá tétele” sor megjelenése;
+    - a rendszerben látszik a figyelő RFCOMM-szolgáltatás („Zengo party”, `STATE_LISTENING`);
+    - a vendég küldőablaka (névmező, eszközlista, keresés gomb).
   - Valódi Bluetooth-kapcsolatot két telefonon még NEM próbáltunk: ezt a felhasználó teszteli.
+    Próba-APK: `dist/SzabadZene-1.9.0-debug.apk` (SHA-256 `a99baad8…e53391b`).
 - Verzió 1.9.0 (versionCode 15). Nincs kiadva, nincs feltöltve.
 
